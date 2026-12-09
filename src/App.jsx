@@ -9712,6 +9712,10 @@ function ConsertaPage({ctx}){
   const[f,setF]=usePersistedField("conserto-"+user._id,{hashSN:"",model:models[0]?.m||"M30S",material:"",boardChips:"",obsType:"quantity",chips:"",sensores:"",ldos:"",obsManual:"",notes:""});
   const[photoKey,setPhotoKey]=usePersistedField("conserto-foto-"+user._id,null);
   const[saved,setSaved]=useState(null),[photoErr,setPhotoErr]=useState(""),[photoBlocked,setPhotoBlocked]=useState(false);
+  const[subTab,setSubTab]=useState("register"); // "register" | "testing"
+  const[testFilter,setTestFilter]=useState("mine"); // "mine" | "all"
+  const[testSearch,setTestSearch]=useState("");
+  const[busyHashId,setBusyHashId]=useState(null);
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
 
   const doSubmit=async(type)=>{
@@ -9783,7 +9787,110 @@ function ConsertaPage({ctx}){
   const isAdmin=user.permissions?.admin||user.code==="019";
   const failedTests=(data.feedbacks||[]).filter(f=>!f.resolved&&(isAdmin?true:f.originalRepairerId===user._id));
   const myRepairs=(data.hashes||[]).filter(h=>h.status==="REPARO"&&h.repairedBy===user._id);
+
+  // HASHs aguardando confirmação após o conserto (status === "TESTAR")
+  const allTestingHashes=(data.hashes||[])
+    .filter(h=>h.status==="TESTAR")
+    .sort((a,b)=>String(b._at||b.updatedAt||b.addedAt||"").localeCompare(String(a._at||a.updatedAt||a.addedAt||"")));
+  const myTestingHashes=allTestingHashes.filter(h=>h.repairedBy===user._id||h._by===user._id||(h.repairedByName&&h.repairedByName.toLowerCase()===user.name.toLowerCase()));
+  const visibleTestingHashes=(isAdmin&&testFilter==="all"?allTestingHashes:myTestingHashes).filter(h=>{
+    if(!testSearch.trim())return true;
+    const q=testSearch.trim().toUpperCase();
+    return (h.sn||"").toUpperCase().includes(q)||(h.model||"").toUpperCase().includes(q)||(h.repairedByName||"").toUpperCase().includes(q);
+  });
+
+  const confirmHashStatus=async(h,newStatus)=>{
+    if(newStatus==="IRREPARAVEL"&&!confirm(`Confirmar a HASH ${h.sn||"SEM SN"} como IRREPARÁVEL?`))return;
+    setBusyHashId(h._id);
+    try{
+      const labelStatus=newStatus==="BOA"?"Confirmada BOA após teste":newStatus==="IRREPARAVEL"?"Marcada IRREPARÁVEL após teste":"Voltou para REPARO";
+      const u={
+        ...h,
+        status:newStatus,
+        changeLog:[{field:"status",label:"Status",from:h.status,to:`${newStatus} (${labelStatus})`,by:user.name,at:stamp()},...(h.changeLog||[])].slice(0,80),
+        ...audit(user)
+      };
+      mutate("hashes",arr=>arr.map(x=>x._id===h._id?u:x));
+      await fbSet("hashes",h._id,u);
+      await markChanged("hashes");
+
+      const rep=(data.repairs||[]).find(r=>r.hashSN===h.sn&&!r.superseded&&r.type!=="manual_task");
+      if(rep){
+        const rUpd={...rep,status:newStatus,...audit(user)};
+        mutate("repairs",arr=>arr.map(x=>x._id===rep._id?rUpd:x));
+        await fbSet("repairs",rep._id,rUpd);
+        await markChanged("repairs");
+      }
+
+      syncSheet(webhookUrl,"updateHash",{sn:h.sn,model:h.model,field:"status",to:newStatus,status:newStatus,employeeName:user.name,employeeCode:user.code});
+      setSaved(newStatus==="BOA"?"confirmed_good":newStatus==="IRREPARAVEL"?"confirmed_irrep":"returned_repair");
+      setTimeout(()=>setSaved(null),2500);
+    }finally{
+      setBusyHashId(null);
+    }
+  };
+
   return<div>
+    <div style={{display:"flex",gap:6,marginBottom:12}}>
+      <button onClick={()=>setSubTab("register")} style={{flex:1,background:subTab==="register"?C.accent:C.card2,color:"#fff",border:"none",borderRadius:10,padding:"10px 8px",fontWeight:800,fontSize:12,cursor:"pointer"}}>🔧 Registrar Conserto</button>
+      <button onClick={()=>setSubTab("testing")} style={{flex:1,background:subTab==="testing"?C.amber:C.card2,color:subTab==="testing"?"#000":"#fff",border:`1px solid ${myTestingHashes.length>0&&subTab!=="testing"?C.amber:C.border}`,borderRadius:10,padding:"10px 8px",fontWeight:800,fontSize:12,cursor:"pointer"}}>🧪 Aguardando Teste ({isAdmin?allTestingHashes.length:myTestingHashes.length})</button>
+    </div>
+
+    {saved==="repair"&&<Alrt type="ok">🧪 HASH salva com status TESTAR! Confirme na aba "Aguardando Teste" depois de testar na máquina.</Alrt>}
+    {saved==="already_good"&&<Alrt type="ok">✅ HASH enviada para Aguardando Teste!</Alrt>}
+    {saved==="confirmed_good"&&<Alrt type="ok">✅ HASH confirmada como BOA!</Alrt>}
+    {saved==="confirmed_irrep"&&<Alrt type="err">💀 HASH marcada como IRREPARÁVEL.</Alrt>}
+    {saved==="returned_repair"&&<Alrt type="ok">🔧 HASH retornada para REPARO.</Alrt>}
+
+    {subTab==="testing" ? (
+      <div>
+        <Card>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8,marginBottom:10}}>
+            <div>
+              <div style={{fontWeight:800,fontSize:14,color:C.amber}}>🧪 AGUARDANDO TESTE NA MÁQUINA</div>
+              <div style={{fontSize:11,color:C.muted,marginTop:2}}>Confirme sem precisar escanear de novo se a placa ficou BOA, IRREPARÁVEL ou se volta pro reparo.</div>
+            </div>
+            {isAdmin&&<div style={{display:"flex",gap:4}}>
+              <button onClick={()=>setTestFilter("mine")} style={{background:testFilter==="mine"?C.accent:C.card2,color:"#fff",border:"none",borderRadius:16,padding:"4px 10px",fontSize:11,fontWeight:700,cursor:"pointer"}}>Minhas ({myTestingHashes.length})</button>
+              <button onClick={()=>setTestFilter("all")} style={{background:testFilter==="all"?C.accent:C.card2,color:"#fff",border:"none",borderRadius:16,padding:"4px 10px",fontSize:11,fontWeight:700,cursor:"pointer"}}>Todas ({allTestingHashes.length})</button>
+            </div>}
+          </div>
+          <input value={testSearch} onChange={e=>setTestSearch(e.target.value.toUpperCase())} placeholder="🔍 Buscar SN ou modelo..." style={{...inp,marginBottom:12}}/>
+          {visibleTestingHashes.length===0 ? (
+            <div style={{textAlign:"center",color:C.muted,padding:28,fontSize:13}}>Nenhuma HASH aguardando teste no momento.</div>
+          ) : (
+            <div style={{display:"flex",flexDirection:"column",gap:10}}>
+              {visibleTestingHashes.map(h=>{
+                const repEmp=data.employees.find(e=>e._id===h.repairedBy);
+                const repName=repEmp?.name||h.repairedByName||h._byName||"";
+                const isBusy=busyHashId===h._id;
+                return (
+                  <div key={h._id} style={{background:C.card2,borderRadius:12,padding:12,border:`1px solid ${C.amber}55`,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:10}}>
+                    <div style={{flex:"1 1 200px"}}>
+                      <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                        <span style={{fontWeight:800,fontSize:14,color:C.text}}>⚡ {h.sn||"SEM SN"}</span>
+                        <HP s={h.status}/>
+                      </div>
+                      <div style={{fontSize:11,color:C.muted,marginTop:3}}>
+                        {h.model}{h.material?` · ${h.material==="FIBRA"?"Fibra":"Alumínio"}`:""}{h.chips?` · ${h.chips} chips`:""}
+                      </div>
+                      <div style={{fontSize:10,color:C.subtle,marginTop:2}}>
+                        {repName?`👷 ${repName} · `:""}📅 {fmtTS(h._at||h.updatedAt||h.addedAt)}
+                      </div>
+                    </div>
+                    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                      <Btn v="g" disabled={isBusy} onClick={()=>confirmHashStatus(h,"BOA")} style={{padding:"7px 12px",fontSize:11}}>✅ Ficou Boa</Btn>
+                      <Btn v="d" disabled={isBusy} onClick={()=>confirmHashStatus(h,"IRREPARAVEL")} style={{padding:"7px 12px",fontSize:11}}>💀 Irreparável</Btn>
+                      <Btn v="s" disabled={isBusy} onClick={()=>confirmHashStatus(h,"REPARO")} style={{padding:"7px 10px",fontSize:11}} title="Voltar para reparo na bancada">🔧 Voltar</Btn>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      </div>
+    ) : <>
     {myRepairs.length>0&&<>
       <style>{`@keyframes myRepairsGlow{0%,100%{box-shadow:0 0 6px 1px ${C.amber}77}50%{box-shadow:0 0 14px 5px ${C.amber}cc}}`}</style>
       <button onClick={()=>setModal(<Modal title="🔧 Minhas Placas para Reparar" onClose={()=>setModal(null)}>
@@ -9865,11 +9972,12 @@ function ConsertaPage({ctx}){
       {photoErr&&<Alrt type="err">{photoErr}</Alrt>}
       <div style={{display:"flex",gap:8}}>
         <Btn v="y" onClick={()=>{if(confirm(`Confirma que a HASH ${f.hashSN||"(sem SN)"} já estava boa, sem precisar de conserto?`))doSubmit("already_good")}} disabled={photoBlocked} style={{flex:1}}>✅ Já Estava Boa</Btn>
-        <Btn onClick={()=>doSubmit("repair")} disabled={photoBlocked} style={{flex:1}}>🔧 Consertada</Btn>
+        <Btn onClick={()=>doSubmit("repair")} disabled={photoBlocked} style={{flex:1}}>🧪 Consertar (Testar)</Btn>
       </div>
-      <div style={{color:C.muted,fontSize:11,textAlign:"center",marginTop:8}}>Ambas vão para fila de Teste</div>
+      <div style={{color:C.muted,fontSize:11,textAlign:"center",marginTop:8}}>Fica com status TESTAR em "Aguardando Teste" até você confirmar se ficou BOA ou IRREPARÁVEL</div>
     </Card>
     <div style={{marginTop:14}}><Btn v="s" onClick={()=>copyReport(user,data.repairs,data.tests,TODAY(),ctx.setModal)} style={{width:"100%",justifyContent:"center"}}>📋 Copiar Relatório do Dia</Btn></div>
+    </>}
   </div>;
 }
 
