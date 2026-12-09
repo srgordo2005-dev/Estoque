@@ -10908,7 +10908,7 @@ function TestePage({ctx}){
         {hashSN:ex?.hashSN0||"",status:"",photoKey:null},
         {hashSN:ex?.hashSN1||"",status:"",photoKey:null},
         {hashSN:ex?.hashSN2||"",status:"",photoKey:null}
-      ],controladora:"",fonte:"",fans:"",photoKey:null,adminNotes:[],prepShipment:!!prepShipment,prevSituacao:prevSituacao||"",orderRef:orderRef||null,updatedAt:stamp()};
+      ],controladora:ex?.controladora||"",fonte:ex?.fonte||"",fans:ex?.fans||"",photoKey:null,adminNotes:[],prepShipment:!!prepShipment,prevSituacao:prevSituacao||"",orderRef:orderRef||null,updatedAt:stamp()};
     await saveSession(s, true);setActiveId(id);
   };
 
@@ -11103,12 +11103,12 @@ function TestePage({ctx}){
   // não foi marcado bom fica OFF na aprovação) — e, ao aprovar, o status
   // final é RUIM em vez de BOA/PREPARANDO.
   const markMachineBad=async()=>{
-    if(!window.confirm("Deseja realmente enviar esta máquina para revisão?")) return;
+    if(!window.confirm("Deseja realmente enviar esta máquina como RUIM para revisão?")) return;
     if(!session)return;
-    if(unknownSlots.length>0&&!session.newHashChars){setErr("Defina as características das HASHs novas primeiro!");return}
-    const reason=window.prompt("Por que essa máquina está RUIM? (obrigatório)","");
-    if(!reason||!reason.trim())return;
-    const s={...session,machineBad:true,adminNotes:[...(session.adminNotes||[]),"Máquina marcada RUIM: "+reason.trim()],updatedAt:stamp()};
+    const reason=window.prompt("Observação da máquina RUIM (opcional — deixe em branco se quiser):","");
+    if(reason===null)return;
+    const noteText=reason.trim()?("Máquina marcada RUIM: "+reason.trim()):"Máquina marcada RUIM";
+    const s={...session,machineBad:true,adminNotes:[...(session.adminNotes||[]),noteText],updatedAt:stamp()};
     await saveSession(s);
     await doSubmit(s);
   };
@@ -11427,13 +11427,17 @@ function TestePage({ctx}){
             )
           )}
           {modelMismatch&&<div style={{background:C.amber+"22",border:"1px solid "+C.amber+"44",borderRadius:8,padding:"6px 10px",marginBottom:6,fontSize:11,color:C.amber}}>⚠️ HASH é <b>{h.model}</b> mas máquina é <b>{session.model}</b></div>}
-          {slot.status!=="bad"&&slot.hashSN&&<button onClick={()=>setRuimModal(i)} style={{background:C.red+"22",border:"1px solid "+C.red+"44",color:C.red,borderRadius:8,padding:"5px 12px",cursor:"pointer",fontSize:11,fontWeight:700,width:"100%"}}>✗ Marcar como RUIM</button>}
+          {slot.hashSN&&<div style={{display:"flex",gap:6}}>
+            <button onClick={()=>{const newSlots=[...session.slots];newSlots[i]={...slot,status:slot.status==="good"?"":"good"};saveSession({...session,slots:newSlots,updatedAt:stamp()})}} style={{flex:1,background:slot.status==="good"?C.green+"33":C.green+"15",border:"1px solid "+C.green+"44",color:C.green,borderRadius:8,padding:"5px 12px",cursor:"pointer",fontSize:11,fontWeight:700}}>{slot.status==="good"?"✓ BOA (selecionada)":"✓ Marcar como BOA"}</button>
+            {slot.status!=="bad"&&<button onClick={()=>setRuimModal(i)} style={{flex:1,background:C.red+"22",border:"1px solid "+C.red+"44",color:C.red,borderRadius:8,padding:"5px 12px",cursor:"pointer",fontSize:11,fontWeight:700}}>✗ Marcar como RUIM</button>}
+          </div>}
         </div>;
       })}
 
       {/* Componentes */}
       <div style={{background:C.card,borderRadius:14,padding:14,marginBottom:12}}>
         <SL>Componentes</SL>
+        <div style={{fontSize:11,color:C.muted,marginBottom:6}}>Mesmo enviando a máquina como RUIM, o que estiver marcado como <b>Bom</b> (ex: Fonte) fica salvo como <b>ON</b>.</div>
         {[["controladora","Controladora"],["fonte","Fonte"],["fans","Cooler"]].map(([k,l])=><div key={k} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 0",borderBottom:"1px solid "+C.border}}><span style={{fontSize:13}}>{l}</span><div style={{display:"flex",gap:6}}>{["ON","OFF"].map(v=><button key={v} onClick={()=>saveSession({...session,[k]:v,updatedAt:stamp()})} style={{background:session[k]===v?(v==="ON"?C.green:C.red)+"22":C.card2,color:session[k]===v?(v==="ON"?C.green:C.red):C.muted,border:"1px solid "+(session[k]===v?(v==="ON"?C.green:C.red):C.border),borderRadius:8,padding:"5px 14px",fontSize:12,fontWeight:700,cursor:"pointer"}}>{v==="ON"?"Bom":"Ruim"}</button>)}</div></div>)}
       </div>
 
@@ -11625,7 +11629,6 @@ function RuimSlotForm({ctx,session,slotIndex,onSave}){
   const lastRep=slot.hashSN?[...data.repairs].reverse().find(r=>r.hashSN===slot.hashSN):null;
   const repairer=lastRep?data.employees.find(e=>e._id===lastRep.employeeId):null;
   const confirm=async()=>{
-    if(!logPhoto&&!notes.trim()){setErr("Coloca uma foto OU escreve uma descrição do erro (pelo menos um dos dois)");return}
     setErr("");
     setSaving(true);
     
@@ -11682,8 +11685,8 @@ function RuimSlotForm({ctx,session,slotIndex,onSave}){
       <MaterialPicker value={newMaterial} onChange={setNewMaterial}/>
       <Inp label="Quantidade de Chips" type="number" value={newChips} onChange={e=>setNewChips(e.target.value)} placeholder={gChips(newModel,newMaterial)?String(gChips(newModel,newMaterial)):"0"}/>
     </div>}
-    <PhotoCapture label="📸 Foto do Log de Erro (foto OU descrição abaixo é obrigatório)" photoKey={logPhoto} onChange={setLogPhoto} folder="logs-teste" snHint={slot.hashSN}/>
-    <Inp label="Descrição do Erro (ou preencha a foto acima)" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ex: Hash 0 not detected, Chain Break..."/>
+    <PhotoCapture label="📸 Foto do Log de Erro (opcional)" photoKey={logPhoto} onChange={setLogPhoto} folder="logs-teste" snHint={slot.hashSN}/>
+    <Inp label="Descrição do Erro (opcional)" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ex: Hash 0 not detected, Chain Break..."/>
     <PalletLocationPicker pallets={data.pallets} value={location} onChange={setLocation}/>
     <div style={{color:C.muted,fontSize:11,marginBottom:8}}>ℹ️ Isso vai pra revisão do Admin — a HASH só muda de status de verdade quando for aprovado lá.</div>
     {err&&<Alrt type="err">{err}</Alrt>}
@@ -12315,6 +12318,9 @@ function ApprovalsPage({ctx}){
         <div style={{fontWeight:800,fontSize:15,marginBottom:4}}>{appr.machineBad?"💀":appr.orderRef?"📋":appr.prepShipment?"📦":"🖥️"} {appr.machineSN||"SEM SN"} {appr.machineBad?<Tag color={C.red} small>Máquina Ruim</Tag>:appr.orderRef?<Tag color={C.purple} small>{appr.orderRef.orderNumber ? `Pedido #${appr.orderRef.orderNumber} — ${appr.orderRef.clientName}` : `Direto Cliente: ${appr.orderRef.clientName}`}</Tag>:appr.prepShipment&&<Tag color={C.amber} small>Preparação p/ Envio</Tag>}</div>
         <div style={{color:C.muted,fontSize:12,marginBottom:8}}>{appr.model} · {appr.th}TH · 👷 {appr.employeeName} · {fmtDate(appr.date)}</div>
         {test&&<div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10}}>{[test.slot0HashSN,test.slot1HashSN,test.slot2HashSN].map((sn,i)=>sn&&<span key={i} style={{background:"#0c1a2e",border:`1px solid ${C.border}`,borderRadius:6,padding:"2px 8px",fontSize:10,color:C.blue}}>S{i}: {sn}</span>)}</div>}
+        {test&&appr.machineBad&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
+          {[["CTR",test.controladora||"OFF"],["FONTE",test.fonte||"OFF"],["FANS",test.fans||"OFF"]].map(([l,v])=><Tag key={l} color={v==="ON"?C.green:C.red} small>{l}: {v==="ON"?"BOA (ON)":"RUIM (OFF)"}</Tag>)}
+        </div>}
         {test?.testPhoto&&<PhotoView photoKey={test.testPhoto} style={{marginBottom:10,maxHeight:150}}/>}
         <Inp label="Observação para rejeição (opcional)" value={notes[appr._id]||""} onChange={e=>setNotes({...notes,[appr._id]:e.target.value})} placeholder="Ex: rever HASH 2..."/>
         <div style={{display:"flex",gap:8}}>
