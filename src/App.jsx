@@ -1852,13 +1852,28 @@ function generateReportFiltered(user,repairs,tests,date,mode){
   
   if(mode==="all"||mode==="tests"){
     if(dt.length){
+      const tGood=dt.filter(t=>t.status!=="pending"&&t.status!=="rejected"&&t.overallResult==="good");
+      const tRecovered=tGood.filter(t=>t.status==="approved"&&(t.prevSituacao==="RUIM"||t.prevSituacao==="ENTRADA OFICINA"));
+      const tBad=dt.filter(t=>t.status!=="pending"&&t.status!=="rejected"&&t.overallResult!=="good");
+      const tPending=dt.filter(t=>t.status==="pending"||t.status==="rejected");
+
       lines.push(`🧪 Máquinas Testadas (${dt.length}):`);
-      dt.forEach(t=>{
-        let st=t.status==="pending"?"Aguardando aprovação":t.status==="rejected"?"REPROVADA":t.overallResult==="good"?"BOA":"RUIM";
-        if(t.status==="approved"&&t.overallResult==="good"&&(t.prevSituacao==="RUIM"||t.prevSituacao==="ENTRADA OFICINA")){
-          st="BOA [estava status RUIM e agora está BOA]";
-        }
-        lines.push(`• ${t.machineSN||"SEM SN"} — ${t.model} — ${st} — ${fmtTime(t._at)}`);
+      const summaryParts=[];
+      if(tGood.length)summaryParts.push(`✅ ${tGood.length} BOA${tRecovered.length?` (${tRecovered.length} RUIM → BOA)`:""}`);
+      if(tBad.length)summaryParts.push(`❌ ${tBad.length} RUIM`);
+      if(tPending.length)summaryParts.push(`⏳ ${tPending.length} Aguard.`);
+      if(summaryParts.length)lines.push(summaryParts.join(" | "));
+      lines.push("");
+
+      tGood.forEach(t=>{
+        lines.push(`✅ ${t.machineSN||"SEM SN"} — ${t.model} — ${fmtTime(t._at)}`);
+      });
+      tBad.forEach(t=>{
+        lines.push(`❌ ${t.machineSN||"SEM SN"} — ${t.model} — ${fmtTime(t._at)}`);
+      });
+      tPending.forEach(t=>{
+        const ic=t.status==="rejected"?"⚠️":"⏳";
+        lines.push(`${ic} ${t.machineSN||"SEM SN"} — ${t.model} — ${fmtTime(t._at)}`);
       });
       lines.push("");
     }
