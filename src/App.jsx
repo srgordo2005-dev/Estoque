@@ -904,7 +904,53 @@ async function importFromSheet(url){const r=await fetch(url+"?action=getMachines
 const compress=f=>new Promise(res=>{const rd=new FileReader();rd.onload=e=>{const img=new Image();img.onload=()=>{const M=1280,r=Math.min(M/img.width,M/img.height,1),c=document.createElement("canvas");c.width=img.width*r;c.height=img.height*r;c.getContext("2d").drawImage(img,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.85))};img.src=e.target.result};rd.readAsDataURL(f)});
 
 /* ═══ CONSTANTS ═════════════════════════════════════════════════ */
-const DEF_MODELS=[{m:"E9 Pro",th:3680},{m:"E9 Pro+",th:3880},{m:"KS5",th:21},{m:"KS5L",th:14},{m:"KS3",th:8},{m:"S19JPRO+",th:120},{m:"S19KPRO",th:77},{m:"S21XP",th:270},{m:"M20S",th:68},{m:"M30S",th:86},{m:"M30S+",th:100},{m:"M30S++",th:104},{m:"M31S",th:74},{m:"M31S+",th:80},{m:"M50",th:114},{m:"M50S",th:126},{m:"M50S+",th:136},{m:"M50S++",th:158},{m:"M53",th:226},{m:"M53S",th:230},{m:"M56",th:185},{m:"M56S",th:212},{m:"M60",th:160},{m:"M60S",th:178},{m:"M60S+",th:200},{m:"M60S++",th:218},{m:"M63",th:372},{m:"M63S",th:408},{m:"M63S++",th:464},{m:"M66",th:276},{m:"M66S",th:288},{m:"M70S",th:300},{m:"M73S",th:380},{m:"S9",th:13},{m:"S9i",th:14},{m:"S9j",th:14},{m:"S9k",th:13},{m:"S9 SE",th:16},{m:"T17",th:40},{m:"T17+",th:64},{m:"T17e",th:53},{m:"S17 Pro",th:53},{m:"S17+",th:73},{m:"T19",th:84},{m:"S19",th:95},{m:"S19 Pro",th:110},{m:"S19j",th:90},{m:"S19j Pro",th:104},{m:"S19j Pro+",th:120},{m:"S19k Pro",th:136},{m:"S19 XP",th:140},{m:"S19 XP Hyd",th:255},{m:"T21",th:190},{m:"S21",th:200},{m:"S21 Pro",th:234},{m:"S21 XP",th:270},{m:"S21 XP Hyd",th:495},{m:"S23",th:318},{m:"S23 Hyd",th:580}];
+const DEF_MODELS=[{m:"M20S",th:68},{m:"M30S",th:86},{m:"M30S+",th:100},{m:"M30S++",th:104},{m:"M31S",th:74},{m:"M31S+",th:80},{m:"M50",th:114},{m:"M50S",th:126},{m:"M50S+",th:136},{m:"M50S++",th:158},{m:"M53",th:226},{m:"M53S",th:230},{m:"M56",th:185},{m:"M56S",th:212},{m:"S9",th:13},{m:"S9i",th:14},{m:"S9j",th:14},{m:"S9k",th:13},{m:"S9 SE",th:16},{m:"S17 Pro",th:53},{m:"S17+",th:73},{m:"S19",th:95},{m:"S19 Pro",th:110},{m:"S19j",th:90},{m:"S19j Pro",th:104},{m:"S19j Pro+",th:120},{m:"S19k Pro",th:120},{m:"S19 XP",th:140},{m:"S19 XP Hyd",th:255},{m:"T21",th:190},{m:"S21",th:200},{m:"S21 Pro",th:234},{m:"S21 XP",th:270},{m:"S21 XP Hyd",th:495},{m:"S23",th:318},{m:"S23 Hyd",th:580}];
+const normModelKey=m=>String(m||"").toUpperCase().replace(/[\s\-_]/g,"");
+// Tabela verificada de quantidade real de chips por hashboard (por modelo e material)
+const DEF_MODEL_CHIPS={
+  // Antminer S21 / T21 / S23
+  "S21XP":{default:91},"S21PRO":{default:65},"S21":{default:108},"S21+":{default:65},
+  "S21HYD":{default:216},"S21XPHYD":{default:216},"T21":{default:108},
+  "S23":{default:65},"S23HYD":{default:126},
+  // Antminer S19 / T19
+  "S19":{default:76,FIBRA:76,ALUMINIO:88},
+  "S19PRO":{default:114},
+  "S19J":{default:126},
+  "S19JPRO":{default:126,FIBRA:126,ALUMINIO:88},
+  "S19JPRO+":{default:120},
+  "S19KPRO":{default:77},
+  "S19XP":{default:110},
+  "S19XPHYD":{default:204},
+  "T19":{default:76},
+  // Antminer S17 / T17 / S15 / S9 / L3+ / L7 / E9 / KS
+  "S17":{default:48},"S17PRO":{default:48},"S17+":{default:65},
+  "T17":{default:30},"T17+":{default:44},"T17E":{default:78},
+  "S15":{default:72},"S9":{default:63},"S9I":{default:63},"S9J":{default:63},"S9K":{default:60},"S9SE":{default:60},
+  "L3+":{default:72},"L7":{default:120},
+  "E9PRO":{default:8},"E9PRO+":{default:8},
+  "KS3":{default:92},"KS5":{default:48},"KS5L":{default:144},
+  // WhatsMiner M20 / M30 / M31 / M50 / M53 / M56 / M60 / M63 / M66 / M70 / M73
+  "M20S":{default:78},
+  "M30S":{default:148},"M30S+":{default:156},"M30S++":{default:148},
+  "M31S":{default:111},"M31S+":{default:111},
+  "M50":{default:105},"M50S":{default:114},"M50S+":{default:114},"M50S++":{default:156},
+  "M53":{default:156},"M53S":{default:156},"M56":{default:156},"M56S":{default:156},
+  "M60":{default:84},"M60S":{default:114},"M60S+":{default:114},"M60S++":{default:114},
+  "M63":{default:114},"M63S":{default:114},"M63S++":{default:114},
+  "M66":{default:114},"M66S":{default:114},"M70S":{default:114},"M73S":{default:114},
+};
+// Valores antigos incorretos que podem ter sido salvos antes no banco (corrigidos automaticamente)
+const LEGACY_WRONG_CHIPS={"S21XP":[108],"S19KPRO":[82],"S19JPRO+":[126],"T17":[44]};
+const isLegacyWrongChip=(m,val)=>{
+  const wrong=LEGACY_WRONG_CHIPS[normModelKey(m)];
+  return !!(wrong&&wrong.includes(Number(val)));
+};
+const lookupDefChips=(m,material)=>{
+  const entry=DEF_MODEL_CHIPS[normModelKey(m)];
+  if(!entry)return null;
+  if(material&&entry[material])return entry[material];
+  return entry.default||null;
+};
 const SIT_OPTS=["BOA","RUIM","ENTRADA OFICINA","LIGADA","STOCK","VENDIDA","PREPARANDO","SAIDA","EXPORTADA","REMOVIDO"];
 const HST_OPTS=["ON","OFF","TESTAR","REPARO","STOCK","SAIDA","IRREPARAVEL","NA MAQUINA","BOA"];
 // Controladora/Fonte/Fans/Hash-slots da máquina: a planilha só aceita esses 3
@@ -1375,288 +1421,577 @@ const resolveSNDuplicates = (snRaw, type, ctx, onSelect) => {
   }
 };
 
-/* ═══ BARCODE SCANNER APRIMORADO ═════════════════════════════════ */
+/* ═══ BARCODE SCANNER (Estilo app Barcode — Híbrido Nativo + ZXing) ═══ */
+let _scanAudioCtx=null;
 function playScanBeep() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (AudioCtx) {
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      if (!_scanAudioCtx) _scanAudioCtx = new AudioCtx();
+      if (_scanAudioCtx.state === "suspended") _scanAudioCtx.resume().catch(()=>{});
+      const now = _scanAudioCtx.currentTime;
+      const osc = _scanAudioCtx.createOscillator();
+      const gain = _scanAudioCtx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(1400, ctx.currentTime);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+      osc.frequency.setValueAtTime(1850, now);
+      osc.frequency.setValueAtTime(2450, now + 0.055);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
       osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.18);
+      gain.connect(_scanAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
     }
   } catch(e) {}
   try {
-    if (navigator?.vibrate) navigator.vibrate([50, 30, 50]);
+    if (navigator?.vibrate) navigator.vibrate(75);
   } catch(e) {}
 }
 
-function BarcodeScanner({onScan,onClose,continuous}){
-  const vRef=useRef(),streamRef=useRef(),trackRef=useRef();
-  const[err,setErr]=useState(""),[ok,setOk]=useState(false),[torchOn,setTorchOn]=useState(false),[torchSupported,setTorchSupported]=useState(false),[found,setFound]=useState(""),[zoom,setZoom]=useState(1),[hwZoom,setHwZoom]=useState(false),[debugErr,setDebugErr]=useState(""),[confirming,setConfirming]=useState(false);
-  const[cameras,setCameras]=useState([]),[camIndex,setCamIndex]=useState(0);
-  const zoomRef=useRef(1),hwZoomRef=useRef(false),zoomCapsRef=useRef(null);
-  const activeCamIdRef=useRef(null);
-
+function BarcodeScanner({onScan,onClose,continuous,title}){
+  const vRef=useRef(),streamRef=useRef(),trackRef=useRef(),fileInputRef=useRef();
+  const[err,setErr]=useState(""),[ok,setOk]=useState(false),[torchOn,setTorchOn]=useState(false),[torchSupported,setTorchSupported]=useState(false);
+  const[found,setFound]=useState(""),[scanCount,setScanCount]=useState(0);
+  const[zoom,setZoom]=useState(1),[hwZoom,setHwZoom]=useState(false),[maxUiZoom,setMaxUiZoom]=useState(3);
+  const[cameras,setCameras]=useState([]),[camIdx,setCamIdx]=useState(-1);
+  const[soundOn,setSoundOn]=useState(()=>{try{return localStorage.getItem("hs_scan_sound")!=="0"}catch{return true}});
+  const[engineLabel,setEngineLabel]=useState("Iniciando...");
+  const[focusRing,setFocusRing]=useState(null);
+  const[photoBusy,setPhotoBusy]=useState(false);
+  const zoomRef=useRef(1),hwZoomRef=useRef(false),zoomCapsRef=useRef(null),soundRef=useRef(soundOn);
+  const onScanRef=useRef(onScan);
+  useEffect(()=>{onScanRef.current=onScan},[onScan]);
   useEffect(()=>{zoomRef.current=zoom},[zoom]);
   useEffect(()=>{hwZoomRef.current=hwZoom},[hwZoom]);
+  useEffect(()=>{soundRef.current=soundOn;try{localStorage.setItem("hs_scan_sound",soundOn?"1":"0")}catch{}},[soundOn]);
 
-  // Aplica zoom no hardware quando disponível
+  // Zoom real de hardware quando disponível (ótimo para etiquetas pequenas)
   useEffect(()=>{
     if(!hwZoom||!trackRef.current||!zoomCapsRef.current)return;
     const{min,max}=zoomCapsRef.current;
-    const uiMax=4;
-    const value=Math.min(max,Math.max(min,min+((zoom-1)/(uiMax-1))*(max-min)));
-    trackRef.current.applyConstraints({advanced:[{zoom:value}]}).catch(()=>{});
+    const clamped=Math.min(max,Math.max(min,zoom));
+    trackRef.current.applyConstraints({advanced:[{zoom:clamped}]}).catch(()=>{});
   },[zoom,hwZoom]);
 
-  // Lista câmeras disponíveis
   useEffect(()=>{
-    if(navigator.mediaDevices?.enumerateDevices){
-      navigator.mediaDevices.enumerateDevices().then(devices=>{
-        const videoDevs=devices.filter(d=>d.kind==="videoinput");
-        if(videoDevs.length>1){
-          setCameras(videoDevs);
-        }
-      }).catch(()=>{});
-    }
-  },[]);
+    let stopped=false,rafId=null,timerId=null,busy=false;
+    let lastOneDText=null,lastOneDAt=0;
+    const recentContinuous=new Map();
+    let frameCounter=0;
 
-  useEffect(()=>{
-    let stopped=false,busy=false,intervalId=null,lastText=null,lastCount=0;
+    // 1. Motor ZXing (fallback universal + QR invertido + contraste reforçado)
     const hints=new Map();
     hints.set(DecodeHintType.POSSIBLE_FORMATS,[
+      BarcodeFormat.QR_CODE,BarcodeFormat.DATA_MATRIX,BarcodeFormat.AZTEC,BarcodeFormat.PDF_417,
       BarcodeFormat.CODE_128,BarcodeFormat.CODE_39,BarcodeFormat.CODE_93,
       BarcodeFormat.CODABAR,BarcodeFormat.ITF,BarcodeFormat.EAN_13,
       BarcodeFormat.EAN_8,BarcodeFormat.UPC_A,BarcodeFormat.UPC_E,
-      BarcodeFormat.QR_CODE,BarcodeFormat.DATA_MATRIX,
     ]);
     hints.set(DecodeHintType.TRY_HARDER,true);
-    const reader=new BrowserMultiFormatReader(hints);
-    const timeout=setTimeout(()=>{if(!streamRef.current)setErr("A câmera demorou demais.\n\nConfira a permissão de câmera nas configurações do seu navegador e tente de novo.")},8000);
-    const hiddenCanvas=document.createElement("canvas");
-    const contrastCanvas=document.createElement("canvas");
+    if(DecodeHintType.ALSO_INVERTED)hints.set(DecodeHintType.ALSO_INVERTED,true);
+    const zxingReader=new BrowserMultiFormatReader(hints);
 
-    const handleFound=text=>{
-      playScanBeep();
+    // 2. Motor Nativo Hardware (BarcodeDetector — ML Kit no Android Chrome, igual app Barcode)
+    let nativeDetector=null;
+    const initNativeDetector=async()=>{
+      if(typeof window==="undefined"||!("BarcodeDetector" in window))return null;
+      try{
+        const supported=await window.BarcodeDetector.getSupportedFormats();
+        const wanted=["qr_code","data_matrix","code_128","code_39","code_93","codabar","itf","ean_13","ean_8","upc_a","upc_e","aztec","pdf417"].filter(f=>supported.includes(f));
+        if(wanted.length)return new window.BarcodeDetector({formats:wanted});
+      }catch{}
+      return null;
+    };
+
+    const hiddenCanvas=document.createElement("canvas");
+    const ctx2d=hiddenCanvas.getContext("2d",{willReadFrequently:true});
+
+    const triggerDetected=(rawText)=>{
+      const text=String(rawText||"").trim();
+      if(!text||stopped)return;
       if(continuous){
-        onScan(text);setFound(text);
-        setTimeout(()=>setFound(""),900);
+        const now=Date.now();
+        const prev=recentContinuous.get(text)||0;
+        if(now-prev<1800)return;
+        recentContinuous.set(text,now);
+        if(soundRef.current)playScanBeep();
+        setFound(text);
+        setScanCount(c=>c+1);
+        onScanRef.current(text);
+        setTimeout(()=>{if(!stopped)setFound("")},1000);
       }else{
         stopped=true;
-        if(intervalId)clearInterval(intervalId);
+        if(rafId)cancelAnimationFrame(rafId);
+        if(timerId)clearTimeout(timerId);
+        if(soundRef.current)playScanBeep();
         setFound(text);
-        setTimeout(()=>onScan(text),600);
+        setTimeout(()=>onScanRef.current(text),200);
       }
     };
 
-    // Aplica binarização/contraste alto no canvas para etiquetas 1D com ruído/leitura difícil
-    const applyContrastBinarization=(srcCtx, width, height, dstCtx)=>{
-      try {
-        const imgData = srcCtx.getImageData(0, 0, width, height);
-        const data = imgData.data;
-        const len = data.length;
-        // Binarização rápida por limiar médio
-        let sum = 0;
-        for (let i = 0; i < len; i += 4) {
-          sum += (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
-        }
-        const avgThreshold = (sum / (len / 4)) * 0.95;
-        for (let i = 0; i < len; i += 4) {
-          const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-          const val = gray > avgThreshold ? 255 : 0;
-          data[i] = val;
-          data[i + 1] = val;
-          data[i + 2] = val;
-        }
-        dstCtx.putImageData(imgData, 0, 0);
-      } catch(e) {}
-    };
-
-    const tryDecode=()=>{
-      if(stopped||busy)return;
-      const video=vRef.current;
-      if(!video||!video.videoWidth)return;
-      busy=true;
+    const zxingIs2D=(res)=>{
       try{
-        const vw=video.videoWidth,vh=video.videoHeight;
-        const sw=window.innerWidth||vw,sh=window.innerHeight||vh;
-        const boxW=320,boxH=170;
-        const coverScale=Math.max(sw/vw,sh/vh);
+        const f=res.getBarcodeFormat?.();
+        return f===BarcodeFormat.QR_CODE||f===BarcodeFormat.DATA_MATRIX||f===BarcodeFormat.AZTEC||f===BarcodeFormat.PDF_417;
+      }catch{return false}
+    };
+
+    const acceptCandidate=(text,reliableImmediate)=>{
+      if(reliableImmediate){
+        triggerDetected(text);
+        return;
+      }
+      // Para 1D no ZXing: exige 2 leituras iguais dentro de 900ms (sem zerar se 1 frame no meio borrar)
+      const now=Date.now();
+      if(text===lastOneDText&&now-lastOneDAt<900){
+        lastOneDText=null;lastOneDAt=0;
+        triggerDetected(text);
+      }else{
+        lastOneDText=text;lastOneDAt=now;
+      }
+    };
+
+    const decodeWithZXing=(video,mode)=>{
+      const vw=video.videoWidth,vh=video.videoHeight;
+      if(!vw||!vh)return null;
+      let sx=0,sy=0,sw=vw,sh=vh;
+      if(mode==="crop"){
+        const screenW=window.innerWidth||vw,screenH=window.innerHeight||vh;
+        const boxW=Math.min(screenW*0.82,340);
+        const boxH=Math.min(screenW*0.65,270);
+        const coverScale=Math.max(screenW/vw,screenH/vh);
         const effScale=coverScale*(hwZoomRef.current?1:zoomRef.current);
-        const cropW=Math.min(vw,(boxW/effScale)*1.25);
-        const cropH=Math.min(vh,(boxH/effScale)*1.25);
-        const sx=(vw-cropW)/2,sy=(vh-cropH)/2;
-        const outW=Math.min(1000,Math.max(500,Math.round(cropW)));
-        const outH=Math.max(1,Math.round(outW*(cropH/cropW)));
-
-        hiddenCanvas.width=outW;hiddenCanvas.height=outH;
-        const ctx2d = hiddenCanvas.getContext("2d",{willReadFrequently:true});
-        ctx2d.drawImage(video,sx,sy,cropW,cropH,0,0,outW,outH);
-
-        let decodedText = null;
-        // Passe 1: Leitura direta do recorte em alta resolução
-        try {
-          const result = reader.decodeFromCanvas(hiddenCanvas);
-          if (result) decodedText = result.getText();
-        } catch(e1) {
-          // Passe 2: Se falhar no Passe 1, tenta binarização com contraste reforçado
-          try {
-            contrastCanvas.width = outW;
-            contrastCanvas.height = outH;
-            const cCtx2d = contrastCanvas.getContext("2d", {willReadFrequently:true});
-            cCtx2d.drawImage(hiddenCanvas, 0, 0);
-            applyContrastBinarization(ctx2d, outW, outH, cCtx2d);
-            const result2 = reader.decodeFromCanvas(contrastCanvas);
-            if (result2) decodedText = result2.getText();
-          } catch(e2) {}
+        sw=Math.min(vw,(boxW/effScale)*1.28);
+        sh=Math.min(vh,(boxH/effScale)*1.28);
+        sx=(vw-sw)/2;sy=(vh-sh)/2;
+      }
+      const maxDim=mode==="crop"?960:840;
+      const scale=Math.min(1,maxDim/Math.max(sw,sh));
+      const outW=Math.max(320,Math.round(sw*scale));
+      const outH=Math.max(200,Math.round(sh*scale));
+      hiddenCanvas.width=outW;hiddenCanvas.height=outH;
+      ctx2d.imageSmoothingEnabled=true;
+      ctx2d.drawImage(video,sx,sy,sw,sh,0,0,outW,outH);
+      if(mode==="contrast"){
+        const img=ctx2d.getImageData(0,0,outW,outH);
+        const d=img.data;
+        for(let i=0;i<d.length;i+=4){
+          const g=d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114;
+          const c=g<128?Math.max(0,g*0.72):Math.min(255,128+(g-128)*1.45);
+          d[i]=d[i+1]=d[i+2]=c;
         }
+        ctx2d.putImageData(img,0,0);
+      }
+      try{
+        const res=zxingReader.decodeFromCanvas(hiddenCanvas);
+        if(res&&res.getText())return{text:res.getText(),is2D:zxingIs2D(res)};
+      }catch{}
+      return null;
+    };
 
-        if(stopped)return;
+    const pickClosestToCenter=(codes,vw,vh)=>{
+      if(codes.length===1)return codes[0];
+      const cx=vw/2,cy=vh/2;
+      return codes.slice().sort((a,b)=>{
+        const ba=a.boundingBox,bb=b.boundingBox;
+        if(!ba||!bb)return 0;
+        const da=Math.hypot((ba.x+ba.width/2)-cx,(ba.y+ba.height/2)-cy);
+        const db=Math.hypot((bb.x+bb.width/2)-cx,(bb.y+bb.height/2)-cy);
+        return da-db;
+      })[0];
+    };
 
-        if(decodedText){
-          const text = decodedText;
-          if(text===lastText){lastCount++}else{lastText=text;lastCount=1;setConfirming(true)}
-          if(lastCount>=1){ // Leitura rápida e responsiva
-            lastText=null;lastCount=0;setConfirming(false);
-            handleFound(text);
+    const scanLoop=async()=>{
+      if(stopped)return;
+      const video=vRef.current;
+      if(video&&video.readyState>=2&&video.videoWidth>0&&!busy){
+        busy=true;
+        frameCounter++;
+        try{
+          let hit=false;
+          if(nativeDetector){
+            try{
+              const codes=await nativeDetector.detect(video);
+              if(!stopped&&codes&&codes.length>0){
+                const valid=codes.filter(c=>c.rawValue&&c.rawValue.trim());
+                if(valid.length>0){
+                  const best=pickClosestToCenter(valid,video.videoWidth,video.videoHeight);
+                  acceptCandidate(best.rawValue,true);
+                  hit=true;
+                }
+              }
+            }catch{}
+            if(!hit&&!stopped&&frameCounter%6===0){
+              const z=decodeWithZXing(video,"crop");
+              if(z)acceptCandidate(z.text,z.is2D);
+            }
+          }else{
+            const mode=frameCounter%4===0?"full":(frameCounter%4===2?"contrast":"crop");
+            const z=decodeWithZXing(video,mode);
+            if(z)acceptCandidate(z.text,z.is2D);
           }
-        } else {
-          lastText=null;lastCount=0;setConfirming(false);
-        }
-      }catch(e){
-        lastText=null;lastCount=0;setConfirming(false);
-        if(e?.name!=="NotFoundException"&&!/no multiformat/i.test(e?.message||"")){
-          setDebugErr(String(e?.name||"")+": "+String(e?.message||e));
+        }finally{
+          busy=false;
         }
       }
-      busy=false;
+      if(!stopped){
+        timerId=setTimeout(()=>{
+          if(!stopped)rafId=requestAnimationFrame(scanLoop);
+        },nativeDetector?45:105);
+      }
     };
+
+    const timeout=setTimeout(()=>{if(!streamRef.current)setErr("A câmera demorou demais.\n\nConfira a permissão de câmera nas configurações do navegador e tente de novo.")},9000);
 
     (async()=>{
       try{
-        if (streamRef.current) {
-          streamRef.current.getTracks().forEach(t => t.stop());
-        }
-        const videoConstraints = {
-          width: { ideal: 1920 },
-          height: { ideal: 1080 }
-        };
-        if (cameras.length > 0 && cameras[camIndex]) {
-          videoConstraints.deviceId = { exact: cameras[camIndex].deviceId };
-          activeCamIdRef.current = cameras[camIndex].deviceId;
-        } else {
-          videoConstraints.facingMode = { ideal: "environment" };
+        nativeDetector=await initNativeDetector();
+        setEngineLabel(nativeDetector?"⚡ Scanner Rápido (Nativo)":"🔍 Scanner Óptico");
+
+        const videoConstraint={width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}};
+        if(camIdx>=0&&cameras[camIdx]?.deviceId){
+          videoConstraint.deviceId={exact:cameras[camIdx].deviceId};
+        }else{
+          let savedId="";
+          try{savedId=localStorage.getItem("hs_scanner_cam_id")||""}catch{}
+          if(savedId){
+            try{
+              const devs=await navigator.mediaDevices.enumerateDevices();
+              if(devs.some(d=>d.kind==="videoinput"&&d.deviceId===savedId)){
+                videoConstraint.deviceId={ideal:savedId};
+              }else{
+                videoConstraint.facingMode={ideal:"environment"};
+              }
+            }catch{videoConstraint.facingMode={ideal:"environment"}}
+          }else{
+            videoConstraint.facingMode={ideal:"environment"};
+          }
         }
 
-        const stream=await navigator.mediaDevices.getUserMedia({video: videoConstraints});
+        let stream;
+        try{
+          stream=await navigator.mediaDevices.getUserMedia({video:videoConstraint,audio:false});
+        }catch{
+          stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+        }
         if(stopped){stream.getTracks().forEach(t=>t.stop());return}
         streamRef.current=stream;
         vRef.current.srcObject=stream;
         await vRef.current.play();
         clearTimeout(timeout);
         setOk(true);
+
         const track=stream.getVideoTracks()[0];
         trackRef.current=track;
+        const activeId=track.getSettings?.()?.deviceId||"";
+
         try{
-          const caps=track.getCapabilities?.();
-          if(caps&&caps.torch)setTorchSupported(true);else setTorchSupported(false);
-          if(caps&&caps.zoom&&caps.zoom.max>caps.zoom.min){zoomCapsRef.current=caps.zoom;setHwZoom(true)}else setHwZoom(false);
-          if(caps&&caps.focusMode&&caps.focusMode.includes("continuous")){
-            await track.applyConstraints({advanced:[{focusMode:"continuous"}]});
+          const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput");
+          if(devs.length>1){
+            const isRear=d=>/back|rear|traseira|environment/i.test(d.label||"");
+            const sorted=[...devs.filter(isRear),...devs.filter(d=>!isRear(d))];
+            setCameras(sorted);
+            const idx=sorted.findIndex(d=>d.deviceId===activeId);
+            if(idx>=0&&camIdx<0)setCamIdx(idx);
           }
         }catch{}
-        intervalId=setInterval(tryDecode,120);
+
+        try{
+          const caps=track.getCapabilities?.();
+          setTorchSupported(!!(caps&&caps.torch));
+          setTorchOn(false);
+          if(caps&&caps.zoom&&caps.zoom.max>caps.zoom.min){
+            zoomCapsRef.current=caps.zoom;
+            setHwZoom(true);
+            setMaxUiZoom(Math.min(5,Math.max(2,Math.floor(caps.zoom.max))));
+          }else{
+            zoomCapsRef.current=null;
+            setHwZoom(false);
+            setMaxUiZoom(3);
+          }
+          const adv=[];
+          if(caps?.focusMode?.includes("continuous"))adv.push({focusMode:"continuous"});
+          if(caps?.exposureMode?.includes("continuous"))adv.push({exposureMode:"continuous"});
+          if(caps?.whiteBalanceMode?.includes("continuous"))adv.push({whiteBalanceMode:"continuous"});
+          if(adv.length)await track.applyConstraints({advanced:adv}).catch(()=>{});
+        }catch{}
+
+        rafId=requestAnimationFrame(scanLoop);
       }catch(e){
         clearTimeout(timeout);
-        setErr("Câmera:\n"+(e.message||"sem acesso")+"\n\nConfira se deu permissão de câmera pro site nas configurações do navegador.");
+        setErr("Câmera:\n"+(e.message||"sem acesso")+"\n\nConfira se deu permissão de câmera para o site e se está usando HTTPS.");
       }
     })();
 
     return()=>{
       stopped=true;
       clearTimeout(timeout);
-      if(intervalId)clearInterval(intervalId);
+      if(rafId)cancelAnimationFrame(rafId);
+      if(timerId)clearTimeout(timerId);
       try{streamRef.current?.getTracks().forEach(t=>t.stop())}catch{}
+      streamRef.current=null;trackRef.current=null;
     };
-  },[camIndex]);
+  },[camIdx]);
 
   const toggleTorch=async()=>{
     try{
-      if(trackRef.current){await trackRef.current.applyConstraints({advanced:[{torch:!torchOn}]});setTorchOn(t=>!t)}
+      if(trackRef.current){
+        await trackRef.current.applyConstraints({advanced:[{torch:!torchOn}]});
+        setTorchOn(t=>!t);
+      }
     }catch{}
   };
 
   const switchCamera=()=>{
-    if(cameras.length<=1)return;
-    setCamIndex(idx=>(idx+1)%cameras.length);
+    if(cameras.length<2)return;
+    const nextIdx=(camIdx+1)%cameras.length;
+    try{if(cameras[nextIdx]?.deviceId)localStorage.setItem("hs_scanner_cam_id",cameras[nextIdx].deviceId)}catch{}
+    setZoom(1);
+    setOk(false);
+    setCamIdx(nextIdx);
   };
 
-  const zoomIn=()=>setZoom(z=>Math.min(z+0.5,4));
-  const zoomOut=()=>setZoom(z=>Math.max(z-0.5,1));
+  const handleTapFocus=async(e)=>{
+    if(!ok||!trackRef.current)return;
+    const rect=e.currentTarget.getBoundingClientRect();
+    const x=(e.clientX-rect.left)/rect.width;
+    const y=(e.clientY-rect.top)/rect.height;
+    setFocusRing({x:e.clientX,y:e.clientY,id:Date.now()});
+    setTimeout(()=>setFocusRing(r=>r&&Date.now()-r.id>=650?null:r),700);
+    try{
+      const caps=trackRef.current.getCapabilities?.();
+      if(caps?.focusMode?.includes("single-shot")){
+        await trackRef.current.applyConstraints({advanced:[{focusMode:"single-shot",pointsOfInterest:[{x,y}]}]}).catch(()=>{});
+        setTimeout(()=>{
+          if(trackRef.current&&caps?.focusMode?.includes("continuous")){
+            trackRef.current.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{});
+          }
+        },900);
+      }else if(caps?.focusMode?.includes("continuous")){
+        await trackRef.current.applyConstraints({advanced:[{pointsOfInterest:[{x,y}],focusMode:"continuous"}]}).catch(()=>{});
+      }
+    }catch{}
+  };
 
-  return<div style={{position:"fixed",inset:0,background:"#000",zIndex:9999}}>
+  const handlePhotoFile=async(e)=>{
+    const file=e.target.files?.[0];
+    e.target.value="";
+    if(!file)return;
+    setPhotoBusy(true);
+    try{
+      const url=URL.createObjectURL(file);
+      const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=url});
+      URL.revokeObjectURL(url);
+      const maxDim=1600;
+      const s=Math.min(1,maxDim/Math.max(img.width,img.height));
+      const c=document.createElement("canvas");
+      c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      let decoded="";
+      if("BarcodeDetector" in window){
+        try{
+          const det=new window.BarcodeDetector();
+          const res=await det.detect(c);
+          if(res?.[0]?.rawValue)decoded=res[0].rawValue.trim();
+        }catch{}
+      }
+      if(!decoded){
+        const hints=new Map();
+        hints.set(DecodeHintType.TRY_HARDER,true);
+        if(DecodeHintType.ALSO_INVERTED)hints.set(DecodeHintType.ALSO_INVERTED,true);
+        const rdr=new BrowserMultiFormatReader(hints);
+        try{decoded=rdr.decodeFromCanvas(c).getText().trim()}catch{}
+      }
+      if(decoded){
+        if(soundRef.current)playScanBeep();
+        setFound(decoded);
+        setTimeout(()=>onScanRef.current(decoded),200);
+      }else{
+        alert("Não encontrei nenhum QR Code ou Código de Barras nítido nessa foto. Tente chegar um pouco mais perto com boa luz.");
+      }
+    }catch{
+      alert("Não foi possível ler a imagem selecionada.");
+    }finally{
+      setPhotoBusy(false);
+    }
+  };
+
+  const zoomStops=maxUiZoom>=3?[1,1.5,2,3]:[1,1.5,2];
+  const frameColor=found?"#22c55e":"#f59e0b";
+
+  return<div style={{position:"fixed",inset:0,background:"#000",zIndex:9999,touchAction:"none",userSelect:"none"}}>
+    <style>{`
+      @keyframes barcodeLaserSweep{
+        0%{top:8%;opacity:.9}
+        50%{top:88%;opacity:1}
+        100%{top:8%;opacity:.9}
+      }
+      @keyframes focusPulse{
+        0%{transform:translate(-50%,-50%) scale(1.4);opacity:1}
+        100%{transform:translate(-50%,-50%) scale(0.95);opacity:0}
+      }
+    `}</style>
+    <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoFile} style={{display:"none"}}/>
     {err?<div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:"100%",color:"#fff",padding:24,textAlign:"center",gap:16}}>
       <div style={{fontSize:52}}>{"📵"}</div>
-      <div style={{whiteSpace:"pre-line",lineHeight:1.5}}>{err}</div>
-      <Btn onClick={onClose} style={{marginTop:12,padding:"10px 24px"}}>Fechar</Btn>
+      <div style={{whiteSpace:"pre-line",maxWidth:320,fontSize:14,lineHeight:1.5}}>{err}</div>
+      <div style={{display:"flex",gap:10}}>
+        <Btn v="b" onClick={()=>fileInputRef.current?.click()}>🖼️ Ler por Foto</Btn>
+        <Btn onClick={onClose}>Fechar</Btn>
+      </div>
     </div>:<>
-      <div style={{position:"absolute",inset:0,overflow:"hidden"}}>
+      <div onClick={handleTapFocus} style={{position:"absolute",inset:0,overflow:"hidden"}}>
         <video ref={vRef} style={{position:"absolute",top:"50%",left:"50%",transform:`translate(-50%,-50%) scale(${hwZoom?1:zoom})`,transformOrigin:"center center",width:"100%",height:"100%",objectFit:"cover"}} playsInline muted autoPlay/>
       </div>
 
-      {/* CSS Laser Scan Line */}
-      <style>{`
-        @keyframes scanLaser {
-          0% { top: 4px; opacity: 0.8; }
-          50% { top: calc(100% - 6px); opacity: 1; }
-          100% { top: 4px; opacity: 0.8; }
-        }
-      `}</style>
+      {focusRing&&<div style={{position:"fixed",left:focusRing.x,top:focusRing.y,width:68,height:68,borderRadius:"50%",border:"2px solid #f59e0b",boxShadow:"0 0 12px rgba(245,158,11,.7)",pointerEvents:"none",zIndex:4,animation:"focusPulse 0.65s ease-out forwards"}}/>}
 
-      {/* Overlay da Mira e caixa guia */}
-      <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",pointerEvents:"none"}}>
-        <div style={{position:"absolute",inset:0,background:found?"rgba(22,163,74,.3)":"rgba(0,0,0,.45)"}}/>
-        <div style={{position:"relative",zIndex:1,width:320,height:170,borderRadius:16,boxShadow:found?"0 0 0 9999px rgba(22,163,74,.3)":"0 0 0 9999px rgba(0,0,0,.45)",border:found?"4px solid #16a34a":"2px solid rgba(255,255,255,0.85)",transition:"all 0.2s ease"}}>
-          {!found&&<div style={{position:"absolute",left:4,right:4,height:3,background:"#f97316",borderRadius:2,boxShadow:"0 0 10px #f97316, 0 0 4px #ffedd5",animation:"scanLaser 2s infinite ease-in-out"}}/>}
+      <div style={{position:"absolute",top:0,left:0,right:0,padding:"14px 16px",paddingTop:"max(14px, env(safe-area-inset-top))",display:"flex",justifyContent:"space-between",alignItems:"center",background:"linear-gradient(180deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,0) 100%)",zIndex:5}}>
+        <div style={{display:"flex",flexDirection:"column",gap:2}}>
+          <div style={{color:"#fff",fontWeight:800,fontSize:14,letterSpacing:.3}}>{title||"📷 Leitor QR / Barcode"}</div>
+          <div style={{color:"#cbd5e1",fontSize:11,fontWeight:600}}>{ok?engineLabel:"Abrindo câmera..."}</div>
         </div>
-        <div style={{position:"relative",zIndex:1,color:"#fff",marginTop:24,fontSize:found?20:15,fontWeight:800,textAlign:"center",padding:"0 20px",textShadow:"0 2px 6px #000"}}>
-          {found?("✅ LEITURA REALIZADA: "+found):confirming?"Lendo código de barras...":(ok?"Alinhe o código dentro da caixa":"Iniciando câmera...")}
+        <div style={{display:"flex",alignItems:"center",gap:8}}>
+          <button type="button" onClick={()=>setSoundOn(s=>!s)} title={soundOn?"Desativar bipe":"Ativar bipe"} style={{background:"rgba(15,23,42,.75)",border:"1px solid rgba(255,255,255,.18)",color:"#fff",borderRadius:999,width:40,height:40,cursor:"pointer",fontSize:17,display:"flex",alignItems:"center",justifyContent:"center"}}>{soundOn?"🔊":"🔇"}</button>
+          {cameras.length>1&&<button type="button" onClick={switchCamera} title="Trocar lente/câmera" style={{background:"rgba(15,23,42,.75)",border:"1px solid rgba(255,255,255,.18)",color:"#fff",borderRadius:999,width:40,height:40,cursor:"pointer",fontSize:17,display:"flex",alignItems:"center",justifyContent:"center"}}>🔄</button>}
+          <button type="button" onClick={onClose} title="Fechar" style={{background:"rgba(220,38,38,.88)",border:"none",color:"#fff",borderRadius:999,width:40,height:40,cursor:"pointer",fontWeight:900,fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
         </div>
-        {continuous&&ok&&<div style={{position:"relative",zIndex:1,color:"#86efac",marginTop:8,fontSize:13,fontWeight:700,textShadow:"0 1px 4px #000"}}>Modo Lote Ativo — Escaneie continuamente</div>}
-        {debugErr&&<div style={{position:"relative",zIndex:1,color:"#fca5a5",marginTop:8,fontSize:11,padding:"0 20px",textAlign:"center"}}>{debugErr}</div>}
       </div>
 
-      {/* Bar de Controles Inferiores */}
-      {ok&&<div style={{position:"absolute",bottom:30,left:0,right:0,display:"flex",justifyContent:"center",alignItems:"center",gap:12,zIndex:2,padding:"0 16px"}}>
-        {/* Zoom */}
-        <div style={{display:"flex",alignItems:"center",gap:10,background:"rgba(0,0,0,.85)",borderRadius:24,padding:"6px 14px",border:"1px solid rgba(255,255,255,0.2)"}}>
-          <button onClick={zoomOut} disabled={zoom<=1} style={{background:"none",border:"none",color:zoom<=1?"#666":"#fff",fontSize:24,fontWeight:900,cursor:"pointer",padding:"0 6px",lineHeight:1}}>{"-"}</button>
-          <span style={{color:"#fff",fontSize:13,fontWeight:800,minWidth:40,textAlign:"center"}}>{zoom.toFixed(1)}x</span>
-          <button onClick={zoomIn} disabled={zoom>=4} style={{background:"none",border:"none",color:zoom>=4?"#666":"#fff",fontSize:24,fontWeight:900,cursor:"pointer",padding:"0 6px",lineHeight:1}}>{"+"}</button>
+      <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",pointerEvents:"none",zIndex:2}}>
+        <div style={{position:"relative",width:"min(80vw, 310px)",height:"min(62vw, 240px)",borderRadius:16,boxShadow:found?"0 0 0 9999px rgba(22,163,74,.32)":"0 0 0 9999px rgba(0,0,0,.52)",border:`1px solid ${found?"rgba(34,197,94,.9)":"rgba(255,255,255,.22)"}`,transition:"box-shadow .15s"}}>
+          <div style={{position:"absolute",top:-2,left:-2,width:30,height:30,borderTop:`4px solid ${frameColor}`,borderLeft:`4px solid ${frameColor}`,borderTopLeftRadius:14}}/>
+          <div style={{position:"absolute",top:-2,right:-2,width:30,height:30,borderTop:`4px solid ${frameColor}`,borderRight:`4px solid ${frameColor}`,borderTopRightRadius:14}}/>
+          <div style={{position:"absolute",bottom:-2,left:-2,width:30,height:30,borderBottom:`4px solid ${frameColor}`,borderLeft:`4px solid ${frameColor}`,borderBottomLeftRadius:14}}/>
+          <div style={{position:"absolute",bottom:-2,right:-2,width:30,height:30,borderBottom:`4px solid ${frameColor}`,borderRight:`4px solid ${frameColor}`,borderBottomRightRadius:14}}/>
+          {!found&&ok&&<div style={{position:"absolute",left:10,right:10,height:2.5,background:"linear-gradient(90deg, transparent, #ef4444 15%, #ff2e2e 50%, #ef4444 85%, transparent)",boxShadow:"0 0 12px #ef4444, 0 0 4px #fff",borderRadius:2,animation:"barcodeLaserSweep 2s ease-in-out infinite"}}/>}
         </div>
 
-        {/* Alternar Câmera */}
-        {cameras.length>1&&<button onClick={switchCamera} style={{background:"rgba(0,0,0,.85)",border:"1px solid rgba(255,255,255,0.2)",color:"#fff",borderRadius:24,padding:"10px 16px",cursor:"pointer",fontWeight:800,fontSize:13,display:"flex",alignItems:"center",gap:6}}>
-          <span>🔄</span> Câmera ({camIndex+1}/{cameras.length})
-        </button>}
+        <div style={{marginTop:18,padding:"8px 16px",borderRadius:999,background:found?"rgba(22,163,74,.92)":"rgba(0,0,0,.62)",color:"#fff",fontSize:found?16:13,fontWeight:800,textAlign:"center",maxWidth:"88vw",wordBreak:"break-all",boxShadow:"0 2px 10px rgba(0,0,0,.4)"}}>
+          {photoBusy?"Analisando foto...":found?`✓ ${found}`:(ok?"Aponte para o QR Code ou Código de Barras":"Iniciando câmera...")}
+        </div>
+        {ok&&!found&&<div style={{color:"rgba(255,255,255,.78)",marginTop:6,fontSize:11,textShadow:"0 1px 3px #000"}}>
+          {continuous?`Modo contínuo · ${scanCount} lido(s) · Toque na tela para focar`:"Dica: toque na tela para focar · use 2x para etiquetas pequenas"}
+        </div>}
+      </div>
 
-        {/* Lanterna */}
-        {torchSupported&&!found&&<button onClick={toggleTorch} style={{background:torchOn?"#f97316":"rgba(0,0,0,.85)",border:"1px solid rgba(255,255,255,0.2)",color:"#fff",borderRadius:24,padding:"10px 16px",cursor:"pointer",fontWeight:800,fontSize:13,display:"flex",alignItems:"center",gap:6}}>
-          <span>💡</span> {torchOn?"ON":"Lanterna"}
-        </button>}
-      </div>}
-
-      {/* Botão Fechar */}
-      <button onClick={onClose} style={{position:"absolute",top:24,right:24,background:"rgba(0,0,0,.85)",border:"1px solid rgba(255,255,255,0.3)",color:"#fff",borderRadius:24,width:44,height:44,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontWeight:900,fontSize:18,zIndex:2}}>✕</button>
+      <div style={{position:"absolute",bottom:0,left:0,right:0,padding:"14px 16px",paddingBottom:"max(20px, env(safe-area-inset-bottom))",background:"linear-gradient(0deg, rgba(0,0,0,.85) 0%, rgba(0,0,0,0) 100%)",display:"flex",flexDirection:"column",alignItems:"center",gap:12,zIndex:5}}>
+        {ok&&<div style={{display:"flex",alignItems:"center",gap:8,background:"rgba(15,23,42,.82)",border:"1px solid rgba(255,255,255,.15)",borderRadius:999,padding:"5px 8px"}}>
+          {zoomStops.map(z=><button key={z} type="button" onClick={()=>setZoom(z)} style={{background:Math.abs(zoom-z)<0.1?"#f59e0b":"transparent",color:Math.abs(zoom-z)<0.1?"#000":"#e2e8f0",border:"none",borderRadius:999,padding:"6px 13px",fontSize:13,fontWeight:800,cursor:"pointer",minWidth:46}}>{z}x</button>)}
+        </div>}
+        <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:10,flexWrap:"wrap"}}>
+          {torchSupported&&<button type="button" onClick={toggleTorch} style={{background:torchOn?"#f59e0b":"rgba(15,23,42,.82)",border:"1px solid rgba(255,255,255,.18)",color:torchOn?"#000":"#fff",borderRadius:999,padding:"10px 18px",cursor:"pointer",fontWeight:800,fontSize:13}}>{torchOn?"🔦 Lanterna ON":"🔦 Lanterna"}</button>}
+          <button type="button" onClick={()=>fileInputRef.current?.click()} disabled={photoBusy} style={{background:"rgba(15,23,42,.82)",border:"1px solid rgba(255,255,255,.18)",color:"#fff",borderRadius:999,padding:"10px 18px",cursor:"pointer",fontWeight:800,fontSize:13}}>🖼️ Ler Foto</button>
+          {continuous&&<button type="button" onClick={onClose} style={{background:"#16a34a",border:"none",color:"#fff",borderRadius:999,padding:"10px 20px",cursor:"pointer",fontWeight:800,fontSize:13}}>✅ Concluir ({scanCount})</button>}
+        </div>
+      </div>
     </>}
+  </div>;
+}
+
+/* ═══ SELETOR RÁPIDO DE MODELOS (Busca + Recentes + Categorias) ═══ */
+function getModelFamily(name){
+  const u=String(name||"").toUpperCase().trim();
+  if(/^(S21|T21|S23)/.test(u))return"S21";
+  if(/^(S19|T19)/.test(u))return"S19";
+  if(/^M\d/.test(u))return"WM";
+  return"OUTROS";
+}
+function getRecentModels(){
+  try{const a=JSON.parse(localStorage.getItem("hs_recent_models")||"[]");return Array.isArray(a)?a:[]}catch{return[]}
+}
+function pushRecentModel(m){
+  if(!m)return;
+  try{
+    const prev=getRecentModels().filter(x=>x!==m);
+    localStorage.setItem("hs_recent_models",JSON.stringify([m,...prev].slice(0,6)));
+  }catch{}
+}
+function ModelPicker({label,value,onChange,models=[],gChips,style={},compact=false}){
+  const[open,setOpen]=useState(false);
+  const[q,setQ]=useState("");
+  const[fam,setFam]=useState("ALL");
+  const[recents,setRecents]=useState(()=>getRecentModels());
+  const list=useMemo(()=>{
+    const base=[...models];
+    if(value&&!base.some(x=>x.m===value))base.unshift({m:value,th:0});
+    return base;
+  },[models,value]);
+  const selectedObj=list.find(x=>x.m===value);
+  const selectedChips=value?(gChips?gChips(value,""):lookupDefChips(value,"")):null;
+  const pick=mName=>{
+    pushRecentModel(mName);
+    setRecents(getRecentModels());
+    onChange(mName);
+    setOpen(false);
+    setQ("");
+  };
+  const normQ=q.trim().toUpperCase().replace(/[\s\-_]/g,"");
+  const filtered=list.filter(item=>{
+    if(fam!=="ALL"&&getModelFamily(item.m)!==fam)return false;
+    if(!normQ)return true;
+    return normModelKey(item.m).includes(normQ)||item.m.toUpperCase().includes(q.trim().toUpperCase());
+  });
+  const recentValid=recents.filter(r=>list.some(x=>x.m===r));
+  const fams=[
+    {id:"ALL",label:"Todos"},
+    {id:"S21",label:"⚡ S21 / T21 / S23"},
+    {id:"S19",label:"🔥 S19"},
+    {id:"WM",label:"🧊 WhatsMiner"},
+    {id:"OUTROS",label:"🔧 Outros"},
+  ];
+  return<div style={{marginBottom:compact?0:12,...style}}>
+    {label&&<div style={{color:C.subtle,fontSize:10,fontWeight:800,marginBottom:4,letterSpacing:1}}>{label}</div>}
+    <button type="button" onClick={()=>{setRecents(getRecentModels());setFam("ALL");setQ("");setOpen(true)}} style={{...inp,width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,cursor:"pointer",textAlign:"left",padding:compact?"6px 10px":"10px 12px",marginBottom:0}}>
+      <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",minWidth:0}}>
+        <span style={{fontWeight:800,fontSize:compact?12:14,color:value?C.text:C.muted,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{value||"Escolher modelo..."}</span>
+        {!compact&&selectedObj?.th>0&&<span style={{fontSize:10,fontWeight:800,color:C.blue,background:C.blue+"20",padding:"2px 6px",borderRadius:6}}>{selectedObj.th}TH</span>}
+        {!compact&&selectedChips&&<span style={{fontSize:10,fontWeight:800,color:C.accent,background:C.accent+"20",padding:"2px 6px",borderRadius:6}}>{selectedChips} chips</span>}
+      </div>
+      <span style={{color:C.accent,fontSize:12,fontWeight:900,flexShrink:0}}>▾</span>
+    </button>
+    {open&&<div onClick={()=>setOpen(false)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.78)",zIndex:9990,display:"flex",alignItems:"center",justifyContent:"center",padding:14,backdropFilter:"blur(4px)"}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:`1px solid ${C.accent}55`,borderRadius:18,width:"100%",maxWidth:460,maxHeight:"86vh",display:"flex",flexDirection:"column",overflow:"hidden",boxShadow:"0 18px 50px rgba(0,0,0,.65)"}}>
+        <div style={{padding:"14px 16px 10px",borderBottom:`1px solid ${C.border}`,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div style={{fontWeight:900,fontSize:15,color:C.accent}}>⚡ Escolher Modelo Rápido</div>
+          <button type="button" onClick={()=>setOpen(false)} style={{background:C.card2,border:`1px solid ${C.border}`,color:C.text,borderRadius:999,width:32,height:32,cursor:"pointer",fontWeight:900}}>✕</button>
+        </div>
+        <div style={{padding:"10px 14px",display:"flex",flexDirection:"column",gap:10,borderBottom:`1px solid ${C.border}`}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,background:C.bg,border:`1px solid ${C.accent}66`,borderRadius:12,padding:"8px 12px"}}>
+            <span style={{fontSize:16}}>🔍</span>
+            <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Digite para filtrar (ex: S21 XP, S19k, M30S...)" autoFocus style={{background:"none",border:"none",color:C.text,fontSize:14,fontWeight:700,flex:1,outline:"none"}}/>
+            {q&&<button type="button" onClick={()=>setQ("")} style={{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:14,fontWeight:900}}>✕</button>}
+          </div>
+          <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:2}}>
+            {fams.map(x=><button key={x.id} type="button" onClick={()=>setFam(x.id)} style={{background:fam===x.id?C.accent:C.card2,color:fam===x.id?"#000":C.text,border:`1px solid ${fam===x.id?C.accent:C.border}`,borderRadius:999,padding:"6px 12px",fontSize:11,fontWeight:800,cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}}>{x.label}</button>)}
+          </div>
+        </div>
+        <div style={{padding:14,overflowY:"auto",flex:1}}>
+          {!q&&fam==="ALL"&&recentValid.length>0&&<div style={{marginBottom:14}}>
+            <div style={{fontSize:10,fontWeight:800,color:C.accent,letterSpacing:1,marginBottom:6}}>⭐ RECENTES (1 TOQUE)</div>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+              {recentValid.map(rm=><button key={rm} type="button" onClick={()=>pick(rm)} style={{background:value===rm?C.accent:C.card2,color:value===rm?"#000":C.text,border:`1px solid ${value===rm?C.accent:C.accent+"66"}`,borderRadius:10,padding:"8px 12px",fontSize:12,fontWeight:800,cursor:"pointer"}}>{rm}</button>)}
+            </div>
+          </div>}
+          <div style={{fontSize:10,fontWeight:800,color:C.subtle,letterSpacing:1,marginBottom:8}}>MODELOS ({filtered.length})</div>
+          {filtered.length===0?<div style={{textAlign:"center",color:C.muted,padding:24,fontSize:13}}>Nenhum modelo encontrado para "{q}".</div>:
+          <div style={{display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",gap:8}}>
+            {filtered.map(item=>{
+              const active=item.m===value;
+              const ch=gChips?gChips(item.m,""):lookupDefChips(item.m,"");
+              return<button key={item.m} type="button" onClick={()=>pick(item.m)} style={{background:active?C.accent+"24":C.card2,border:`1.5px solid ${active?C.accent:C.border}`,borderRadius:12,padding:"10px 12px",cursor:"pointer",textAlign:"left",display:"flex",flexDirection:"column",gap:4}}>
+                <div style={{fontWeight:900,fontSize:14,color:active?C.accent:C.text}}>{item.m}</div>
+                <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+                  {item.th>0&&<span style={{fontSize:10,fontWeight:800,color:C.blue}}>{item.th} TH</span>}
+                  {ch&&<span style={{fontSize:10,fontWeight:800,color:C.muted}}>· {ch} chips</span>}
+                </div>
+              </button>;
+            })}
+          </div>}
+        </div>
+      </div>
+    </div>}
   </div>;
 }
 
@@ -2108,9 +2443,35 @@ export default function App(){
     return f?.th||0;
   },[data.customModels]);
   const gChips=useCallback((m,material)=>{
-    const nm=(m||"").toUpperCase().replace(/[\s\-_]/g,"");
-    if(material){const exact=data.customModels.find(x=>(x.m||"").toUpperCase().replace(/[\s\-_]/g,"")===nm&&x.material===material&&x.chips);if(exact)return exact.chips}
-    const f=data.customModels.find(x=>(x.m||"").toUpperCase().replace(/[\s\-_]/g,"")===nm&&x.chips);return f?.chips||null;
+    const nm=normModelKey(m);
+    if(!nm)return null;
+    if(material){
+      const exact=data.customModels.find(x=>normModelKey(x.m)===nm&&x.material===material&&x.chips&&!isLegacyWrongChip(x.m,x.chips));
+      if(exact)return exact.chips;
+      const defMat=DEF_MODEL_CHIPS[nm]?.[material];
+      if(defMat)return defMat;
+    }
+    const f=data.customModels.find(x=>normModelKey(x.m)===nm&&!x.material&&x.chips&&!isLegacyWrongChip(x.m,x.chips))
+      ||data.customModels.find(x=>normModelKey(x.m)===nm&&x.chips&&!isLegacyWrongChip(x.m,x.chips));
+    if(f?.chips)return f.chips;
+    return lookupDefChips(m,material);
+  },[data.customModels]);
+  // Corrige automaticamente entradas antigas com quantidade de chips errada no banco (ex: S21 XP = 108 -> 91)
+  const chipsFixedRef=useRef(false);
+  useEffect(()=>{
+    if(chipsFixedRef.current||!data.customModels.length)return;
+    const toFix=data.customModels.filter(x=>x._id&&x.chips&&isLegacyWrongChip(x.m,x.chips));
+    if(!toFix.length)return;
+    chipsFixedRef.current=true;
+    (async()=>{
+      for(const item of toFix){
+        const correct=lookupDefChips(item.m,item.material||"");
+        if(!correct)continue;
+        const u={...item,chips:correct};
+        await fbSet("customModels",item._id,u);
+        mutate("customModels",arr=>arr.map(x=>x._id===item._id?u:x));
+      }
+    })();
   },[data.customModels]);
   const[dataWarnings,setDataWarnings]=useState([]);
 
@@ -4374,6 +4735,7 @@ function MacPage({ctx}){
   });
 
   const [search, setSearch] = useState("");
+  const [scanSearch, setScanSearch] = useState(false);
   const [dateStart, setDateStart] = useState("");
   const [dateEnd, setDateEnd] = useState("");
   const [dateType, setDateType] = useState("any"); // "any" | "created" | "modified"
@@ -4442,11 +4804,14 @@ function MacPage({ctx}){
 <div><div style={{fontWeight:900,fontSize:18}}>Máquinas</div><div style={{color:C.muted,fontSize:12}}>{data.machines.length} cadastradas</div></div><div style={{display:"flex",gap:6}}><Btn v={selMode?"d":"s"} onClick={()=>{setSelMode(s=>!s);setSelected(new Set())}} style={{fontSize:12,padding:"8px 10px"}}>{selMode?"✕":"☑️"}</Btn><Btn onClick={()=>setModal(<Modal title="Mapeamento de Prateleira" onClose={()=>setModal(null)}><MapeamentoPrateleira ctx={ctx} onClose={()=>setModal(null)}/></Modal>)} style={{background:C.blue}}>📍 Mapear Prateleira</Btn><Btn onClick={openAdd}>+ Adicionar</Btn></div>
       </div>
       
-      {/* Search Bar - Larger */}
-      <div style={{background:C.card,borderRadius:14,padding:"14px 18px",display:"flex",gap:12, alignItems:"center", border: `1px solid rgba(255,215,0,0.3)`, boxShadow: 'inset 0 0 10px rgba(255,215,0,0.05)'}}>
-        <span style={{fontSize: 22}}>🔍</span>
-        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar por SN, modelo, local, destino..." style={{background:"none",border:"none",color:C.text,fontSize:16,flex:1,outline:"none", fontWeight:600}}/>
+      {/* Search Bar - Larger + Scanner QR/Barcode */}
+      <div style={{background:C.card,borderRadius:14,padding:"10px 12px 10px 16px",display:"flex",gap:10, alignItems:"center", border: `1px solid rgba(255,215,0,0.3)`, boxShadow: 'inset 0 0 10px rgba(255,215,0,0.05)'}}>
+        <span style={{fontSize: 20}}>🔍</span>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar por SN, modelo, local, destino..." style={{background:"none",border:"none",color:C.text,fontSize:15,flex:1,minWidth:0,outline:"none", fontWeight:600}}/>
+        {search&&<button type="button" onClick={()=>setSearch("")} style={{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:16,fontWeight:900,padding:"4px 6px"}} title="Limpar busca">✕</button>}
+        <button type="button" onClick={()=>setScanSearch(true)} style={{background:C.blue,border:"none",color:"#fff",borderRadius:10,padding:"8px 12px",cursor:"pointer",fontSize:14,fontWeight:800,display:"flex",alignItems:"center",gap:5,flexShrink:0}} title="Escanear QR Code ou Código de Barras">📷</button>
       </div>
+      {scanSearch&&<BarcodeScanner title="🖥️ Buscar Máquina por QR/Barcode" onScan={v=>{setSearch(v.toUpperCase().trim());setScanSearch(false)}} onClose={()=>setScanSearch(false)}/>}
 
       {/* Filtro por Data e Métricas em Tempo Real */}
       {(() => {
@@ -7972,7 +8337,7 @@ function BatchSNForm({ctx,onClose}){
     
     setSaving(false);clearPending();onClose();
   };
-  return<div><div style={{display:"flex",gap:8}}><div style={{flex:2}}><Sel label="MODELO" value={model} onChange={e=>{setModel(e.target.value);setTh(gTH(e.target.value))}}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel></div><Inp label="T/H" type="number" value={th} onChange={e=>setTh(e.target.value)} style={{width:70}}/></div><div style={{display:"flex",gap:8}}><Sel label="TIPO" value={type} onChange={e=>setType(e.target.value)} style={{flex:1}}><option value="complete">Completa</option><option value="shell">Carcaça</option></Sel><Sel label="SITUAÇÃO" value={sit} onChange={e=>setSit(e.target.value)} style={{flex:1}}>{SIT_OPTS.map(s=><option key={s}>{s}</option>)}</Sel></div><Inp label="Referência (REF, aplicada a todos)" value={ref} onChange={e=>setRef(e.target.value.toUpperCase())} placeholder="Ex: seu código, lote, etc."/>
+  return<div><div style={{display:"flex",gap:8}}><div style={{flex:2}}><ModelPicker label="MODELO" value={model} onChange={v=>{setModel(v);setTh(gTH(v))}} models={models} gChips={ctx.gChips}/></div><Inp label="T/H" type="number" value={th} onChange={e=>setTh(e.target.value)} style={{width:70}}/></div><div style={{display:"flex",gap:8}}><Sel label="TIPO" value={type} onChange={e=>setType(e.target.value)} style={{flex:1}}><option value="complete">Completa</option><option value="shell">Carcaça</option></Sel><Sel label="SITUAÇÃO" value={sit} onChange={e=>setSit(e.target.value)} style={{flex:1}}>{SIT_OPTS.map(s=><option key={s}>{s}</option>)}</Sel></div><Inp label="Referência (REF, aplicada a todos)" value={ref} onChange={e=>setRef(e.target.value.toUpperCase())} placeholder="Ex: seu código, lote, etc."/>
   <div style={{display:"flex",gap:8,alignItems:"flex-end",marginBottom:12}}>
     <div style={{flex:1}}>
       <Sel label="VINCULAR AO PALETE" value={palletId} onChange={e=>setPalletId(e.target.value)} style={{marginBottom:0}}>
@@ -8277,7 +8642,7 @@ function AddMachineForm({ctx,onClose,initSN="",initPhoto=null}){
       {dupMachine.destino&&<div style={{fontSize:12,color:C.purple,marginTop:2}}>👤 Foi pro cliente: <b>{dupMachine.destino}</b></div>}
     </div>}
     <Inp label="Referência (REF)" value={f.ref} onChange={e=>set("ref",e.target.value.toUpperCase())} placeholder="Ex: seu código, lote, etc."/>
-    <div style={{display:"flex",gap:8}}><div style={{flex:2}}><Sel label="MODELO" value={f.model} onChange={e=>{set("model",e.target.value);set("th",gTH(e.target.value))}}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel></div><Inp label="T/H" type="number" value={f.th} onChange={e=>set("th",e.target.value)} style={{width:70}}/></div>
+    <div style={{display:"flex",gap:8}}><div style={{flex:2}}><ModelPicker label="MODELO" value={f.model} onChange={v=>{set("model",v);set("th",gTH(v))}} models={models} gChips={ctx.gChips}/></div><Inp label="T/H" type="number" value={f.th} onChange={e=>set("th",e.target.value)} style={{width:70}}/></div>
     <div style={{display:"flex",gap:8}}><Sel label="TIPO" value={f.type} onChange={e=>set("type",e.target.value)} style={{flex:1}}><option value="complete">Completa</option><option value="shell">Carcaça</option></Sel><Sel label="SITUAÇÃO" value={f.situacao} onChange={e=>set("situacao",e.target.value)} style={{flex:1}}>{SIT_OPTS.map(s=><option key={s}>{s}</option>)}</Sel></div>
     <PalletLocationPicker pallets={data.pallets} value={f.location} onChange={v=>set("location",v)}/>
     <>{[0,1,2].map(i=>{
@@ -8762,7 +9127,7 @@ function MachineDetail({ctx,machine,readOnly}){
       <div style={{background:C.bg,borderRadius:10,padding:14,marginBottom:14}}>
         <div style={{display:"flex",gap:8,marginBottom:8,flexWrap:"wrap"}}><SP s={m.situacao}/>{m.type==="shell"&&<Tag color={C.muted}>CARCAÇA</Tag>}</div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,fontSize:12}}>
-          <div><div style={{color:C.muted,fontSize:10,marginBottom:2}}>MODELO</div><select value={m.model} onChange={e=>upd("model",e.target.value)} style={{...inp,padding:"4px 6px",fontSize:12,fontWeight:700}}>{models.map(mo=><option key={mo.m}>{mo.m}</option>)}</select></div>
+          <div><div style={{color:C.muted,fontSize:10,marginBottom:2}}>MODELO</div><ModelPicker compact value={m.model} onChange={v=>upd("model",v)} models={models} gChips={ctx.gChips}/></div>
           <div><div style={{color:C.muted,fontSize:10,marginBottom:2}}>T/H</div><input type="number" value={m.th||""} onChange={e=>upd("th",e.target.value)} style={{...inp,padding:"4px 6px",fontSize:12,fontWeight:700,width:"100%",boxSizing:"border-box"}}/></div>
           <div><div style={{color:C.muted,fontSize:10,marginBottom:2}}>TIPO</div><select value={m.type||"complete"} onChange={e=>upd("type",e.target.value)} style={{...inp,padding:"4px 6px",fontSize:12,fontWeight:700}}><option value="complete">Completa</option><option value="shell">Carcaça</option></select></div>
         </div>
@@ -8886,7 +9251,7 @@ function MachineDetail({ctx,machine,readOnly}){
 function HashPage({ctx}){
   const{data,setModal,mutate,user,gChips}=ctx;
   const is019 = is019Admin(user);
-  const[search,setSearch]=useState(""),[fS,setFS]=useState("all"),[modelFilters,setModelFilters]=useState(new Set()),[selected,setSelected]=useState(new Set()),[selMode,setSelMode]=useState(false),[bulkAction,setBulkAction]=useState(null);
+  const[search,setSearch]=useState(""),[scanSearch,setScanSearch]=useState(false),[fS,setFS]=useState("all"),[modelFilters,setModelFilters]=useState(new Set()),[selected,setSelected]=useState(new Set()),[selMode,setSelMode]=useState(false),[bulkAction,setBulkAction]=useState(null);
   const[dateStart,setDateStart]=useState("");
   const[dateEnd,setDateEnd]=useState("");
   const[dateType,setDateType]=useState("any");
@@ -8927,11 +9292,14 @@ function HashPage({ctx}){
 {[["TESTAR",C.amber,"Testar"],["REPARO",C.purple,"Reparo"],["ON",C.green,"ON"],["NA MAQUINA",C.blue,"Na Máq."],["OFF",C.red,"OFF"]].map(([s,c,l])=><div key={s} style={{background:C.card,borderRadius:10,padding:"10px 4px",textAlign:"center",borderTop:`2px solid ${c}`}}><div style={{fontSize:20,fontWeight:900,color:c}}>{counts[s]||0}</div><div style={{fontSize:8,color:C.muted,fontWeight:700}}>{l}</div></div>)}
       </div>
 
-      {/* Search Bar - Larger */}
-      <div style={{background:C.card,borderRadius:14,padding:"14px 18px",display:"flex",gap:12, alignItems:"center", border: `1px solid rgba(255,215,0,0.3)`, boxShadow: 'inset 0 0 10px rgba(255,215,0,0.05)'}}>
-        <span style={{fontSize: 22}}>🔍</span>
-        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar por SN, modelo, local..." style={{background:"none",border:"none",color:C.text,fontSize:16,flex:1,outline:"none", fontWeight:600}}/>
+      {/* Search Bar - Larger + Scanner QR/Barcode */}
+      <div style={{background:C.card,borderRadius:14,padding:"10px 12px 10px 16px",display:"flex",gap:10, alignItems:"center", border: `1px solid rgba(255,215,0,0.3)`, boxShadow: 'inset 0 0 10px rgba(255,215,0,0.05)'}}>
+        <span style={{fontSize: 20}}>🔍</span>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar por SN, modelo, local..." style={{background:"none",border:"none",color:C.text,fontSize:15,flex:1,minWidth:0,outline:"none", fontWeight:600}}/>
+        {search&&<button type="button" onClick={()=>setSearch("")} style={{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:16,fontWeight:900,padding:"4px 6px"}} title="Limpar busca">✕</button>}
+        <button type="button" onClick={()=>setScanSearch(true)} style={{background:C.blue,border:"none",color:"#fff",borderRadius:10,padding:"8px 12px",cursor:"pointer",fontSize:14,fontWeight:800,display:"flex",alignItems:"center",gap:5,flexShrink:0}} title="Escanear QR Code ou Código de Barras da HASH">📷</button>
       </div>
+      {scanSearch&&<BarcodeScanner title="⚡ Buscar HASH por QR/Barcode" onScan={v=>{setSearch(v.toUpperCase().trim());setScanSearch(false)}} onClose={()=>setScanSearch(false)}/>}
 
       {/* Filtro por Data e Métricas HASH */}
       {(() => {
@@ -9205,7 +9573,7 @@ function HashBatchSNForm({ctx,onClose}){
     await markChanged("hashes");setSaving(false);clearRows();onClose();
   };
   return<div>
-    <Sel label="MODELO (usado para os SNs novos)" value={model} onChange={e=>setModel(e.target.value)}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel>
+    <ModelPicker label="MODELO (usado para os SNs novos)" value={model} onChange={setModel} models={models} gChips={ctx.gChips}/>
     <div style={{background:C.bg,borderRadius:10,padding:14,marginBottom:14}}>
       <SL>BIPAR OU DIGITAR</SL>
       <SmartScanInput onDetect={addSN} placeholder="SN da HASH..." autoFocus count={rows.length}/>
@@ -9323,7 +9691,7 @@ function AddHashForm({ctx,onClose,initSN="",initNP="",initPhoto=null,linkToMachi
     </div>
     {scNP&&<BarcodeScanner onScan={v=>{setNP(v.toUpperCase());setScNP(false)}} onClose={()=>setScNP(false)}/>}
 
-    <Sel label="MODELO" value={model} onChange={e=>setModel(e.target.value)}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel>
+    <ModelPicker label="MODELO" value={model} onChange={setModel} models={models} gChips={ctx.gChips}/>
     <MaterialPicker value={material} onChange={setMaterial}/>
     {gChips(model,material)&&<div style={{color:C.muted,fontSize:11,marginTop:-6,marginBottom:12}}>Padrão pra esse modelo/material: {gChips(model,material)} chips</div>}
     
@@ -9424,7 +9792,7 @@ function HashDetail({ctx,hash,readOnly=false}){
           {readOnly ? (
             <div style={{fontSize:14,fontWeight:700,color:C.blue}}>{h.model}</div>
           ) : (
-            <select value={h.model} onChange={e=>upd("model",e.target.value)} style={{...inp,padding:"4px 6px",fontSize:12,fontWeight:700}}>{models.map(mo=><option key={mo.m}>{mo.m}</option>)}</select>
+            <ModelPicker compact value={h.model} onChange={v=>upd("model",v)} models={models} gChips={ctx.gChips}/>
           )}
           {gChips(h.model,h.material)&&<div style={{color:C.blue,fontSize:10,marginTop:2,fontWeight:700}}>{gChips(h.model,h.material)} chips</div>}
         </div>
@@ -9721,17 +10089,51 @@ function HashSearchBox({ctx}){
 
 function ConsertaPage({ctx}){
   const{data,mutate,user,allModels,webhookUrl,gChips,setModal}=ctx;const models=allModels();
+  const initialModel=models[0]?.m||"S21 XP";
   // Guardado no localStorage — se o usuário trocar de aba sem querer (ou o
   // app recarregar) no meio de um conserto, o que já foi digitado/fotografado
   // continua lá quando ele voltar pra essa tela.
-  const[f,setF]=usePersistedField("conserto-"+user._id,{hashSN:"",model:models[0]?.m||"M30S",material:"",boardChips:"",obsType:"quantity",chips:"",sensores:"",ldos:"",obsManual:"",notes:""});
+  const[f,setF]=usePersistedField("conserto-"+user._id,{hashSN:"",model:initialModel,material:"",boardChips:String(gChips(initialModel,"")||""),obsType:"quantity",chips:"",sensores:"",ldos:"",obsManual:"",notes:""});
   const[photoKey,setPhotoKey]=usePersistedField("conserto-foto-"+user._id,null);
   const[saved,setSaved]=useState(null),[photoErr,setPhotoErr]=useState(""),[photoBlocked,setPhotoBlocked]=useState(false);
+  const[scanning,setScanning]=useState(false),[testScanning,setTestScanning]=useState(false);
   const[subTab,setSubTab]=useState("register"); // "register" | "testing"
   const[testFilter,setTestFilter]=useState("mine"); // "mine" | "all"
   const[testSearch,setTestSearch]=useState("");
   const[busyHashId,setBusyHashId]=useState(null);
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
+
+  // Garante que a quantidade de chips já venha escrita no campo (não só placeholder)
+  // e corrige imediatamente caso tenha ficado salvo algum valor antigo errado (ex: S21 XP = 108 -> 91).
+  useEffect(()=>{
+    const def=gChips(f.model,f.material);
+    if(def&&(!f.boardChips||isLegacyWrongChip(f.model,f.boardChips))){
+      setF(p=>({...p,boardChips:String(def)}));
+    }
+  },[f.model,f.material,gChips]);
+
+  const changeModel=nextModel=>{
+    const def=gChips(nextModel,f.material);
+    setF(p=>({...p,model:nextModel,boardChips:def?String(def):""}));
+  };
+  const changeMaterial=nextMaterial=>{
+    const def=gChips(f.model,nextMaterial);
+    setF(p=>({...p,material:nextMaterial,boardChips:def?String(def):p.boardChips}));
+  };
+  const applyHashSN=rawSN=>{
+    const sn=String(rawSN||"").toUpperCase().trim();
+    const ex=sn?data.hashes.find(h=>h.sn===sn):null;
+    if(ex){
+      const nextModel=ex.model||f.model;
+      const nextMat=ex.material||f.material;
+      const existingChips=ex.chips&&!isLegacyWrongChip(nextModel,ex.chips)?ex.chips:null;
+      const nextChips=existingChips||gChips(nextModel,nextMat)||"";
+      setF(p=>({...p,hashSN:sn,model:nextModel,material:nextMat,boardChips:nextChips?String(nextChips):p.boardChips}));
+    }else{
+      const def=gChips(f.model,f.material);
+      setF(p=>({...p,hashSN:sn,boardChips:p.boardChips||(def?String(def):"")}));
+    }
+  };
 
   const doSubmit=async(type)=>{
     if(!f.hashSN.trim())return;
@@ -9795,7 +10197,8 @@ function ConsertaPage({ctx}){
     }
     if(openFdbs.length)await markChanged("feedbacks");
     await markChanged("repairs");await markChanged("hashes");
-    setF({hashSN:"",model:f.model,material:f.material,obsType:"quantity",chips:"",sensores:"",ldos:"",obsManual:"",notes:""});setPhotoKey(null);
+    const nextDefChips=gChips(f.model,f.material);
+    setF({hashSN:"",model:f.model,material:f.material,boardChips:nextDefChips?String(nextDefChips):"",obsType:"quantity",chips:"",sensores:"",ldos:"",obsManual:"",notes:""});setPhotoKey(null);
     setSaved(type);setTimeout(()=>setSaved(null),2500);
   };
 
@@ -9870,7 +10273,11 @@ function ConsertaPage({ctx}){
               <button onClick={()=>setTestFilter("all")} style={{background:testFilter==="all"?C.accent:C.card2,color:"#fff",border:"none",borderRadius:16,padding:"4px 10px",fontSize:11,fontWeight:700,cursor:"pointer"}}>Todas ({allTestingHashes.length})</button>
             </div>}
           </div>
-          <input value={testSearch} onChange={e=>setTestSearch(e.target.value.toUpperCase())} placeholder="🔍 Buscar SN ou modelo..." style={{...inp,marginBottom:12}}/>
+          <div style={{display:"flex",gap:8,marginBottom:12}}>
+            <input value={testSearch} onChange={e=>setTestSearch(e.target.value.toUpperCase())} placeholder="🔍 Buscar SN ou modelo..." style={{...inp,flex:1,marginBottom:0}}/>
+            <button type="button" onClick={()=>setTestScanning(true)} style={{background:C.blue,border:"none",color:"#fff",borderRadius:10,padding:"10px 14px",cursor:"pointer",fontSize:16,flexShrink:0}} title="Escanear SN da HASH">📷</button>
+          </div>
+          {testScanning&&<BarcodeScanner title="🧪 Buscar HASH Aguardando Teste" onScan={v=>{setTestSearch(v.toUpperCase().trim());setTestScanning(false)}} onClose={()=>setTestScanning(false)}/>}
           {visibleTestingHashes.length===0 ? (
             <div style={{textAlign:"center",color:C.muted,padding:28,fontSize:13}}>Nenhuma HASH aguardando teste no momento.</div>
           ) : (
@@ -9912,7 +10319,7 @@ function ConsertaPage({ctx}){
           <div style={{color:C.muted,fontSize:12,marginBottom:12}}>Você tem {myRepairs.length} placa(s) vinculada(s) ao seu usuário aguardando reparo. Clique em uma para iniciar o conserto.</div>
           <div style={{maxHeight:400,overflowY:"auto"}}>
             {myRepairs.map(h=>{
-              return<Card key={h._id} onClick={()=>{set("hashSN",h.sn);set("model",h.model);if(h.material)set("material",h.material);setModal(null)}} style={{marginBottom:10,cursor:"pointer",border:`1px solid ${C.border}`}}>
+              return<Card key={h._id} onClick={()=>{applyHashSN(h.sn);setModal(null)}} style={{marginBottom:10,cursor:"pointer",border:`1px solid ${C.border}`}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                   <span style={{fontWeight:800,fontSize:14,color:C.amber}}>⚡ {h.sn||"SEM SN"}</span>
                   <span style={{fontSize:11,color:C.muted}}>{h.model}</span>
@@ -9932,7 +10339,7 @@ function ConsertaPage({ctx}){
             {failedTests.map(f=>{
               const orig=data.employees.find(e=>e._id===f.originalRepairerId);
               const tester=data.employees.find(e=>e._id===f.testedBy);
-              return<Card key={f._id} onClick={()=>{set("hashSN",f.hashSN);setModal(null)}} style={{marginBottom:10,cursor:"pointer",border:`1px solid ${C.border}`}}>
+              return<Card key={f._id} onClick={()=>{applyHashSN(f.hashSN);setModal(null)}} style={{marginBottom:10,cursor:"pointer",border:`1px solid ${C.border}`}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                   <span style={{fontWeight:800,fontSize:14,color:C.red}}>⚡ {f.hashSN}</span>
                   <span style={{fontSize:11,color:C.muted}}>{fmtDate(f.date)}</span>
@@ -9950,10 +10357,12 @@ function ConsertaPage({ctx}){
     </>}
     <Card>
       <div style={{fontWeight:800,fontSize:14,color:C.accent,marginBottom:12}}>🔧 REGISTRAR CONSERTO</div>
-      <div style={{color:C.subtle,fontSize:10,fontWeight:800,marginBottom:4,letterSpacing:1}}>DIGITE OU BIPAR HASH SN</div>
+      <div style={{color:C.subtle,fontSize:10,fontWeight:800,marginBottom:4,letterSpacing:1}}>DIGITE, BIPE OU ESCANEIE O HASH SN</div>
       <div style={{display:"flex",gap:8,marginBottom:12}}>
-        <input list="hsh-rep" value={f.hashSN} onChange={e=>set("hashSN",e.target.value.toUpperCase())} placeholder="Digite ou bipe o SN da HASH" style={{...inp,flex:1}}/>
+        <input list="hsh-rep" value={f.hashSN} onChange={e=>applyHashSN(e.target.value)} placeholder="Digite, bipe ou escaneie o SN da HASH" style={{...inp,flex:1}}/>
+        <button type="button" onClick={()=>setScanning(true)} style={{background:C.blue,border:"none",color:"#fff",borderRadius:10,padding:"10px 14px",cursor:"pointer",fontSize:14,fontWeight:800,display:"flex",alignItems:"center",gap:6,flexShrink:0}} title="Escanear QR Code ou Código de Barras pelo celular">📷 Escanear</button>
       </div>
+      {scanning&&<BarcodeScanner title="🔧 Escanear HASH (Conserto)" onScan={v=>{setScanning(false);applyHashSN(v)}} onClose={()=>setScanning(false)}/>}
       {(() => {
         const existingHash = f.hashSN.trim() ? data.hashes.find(h => h.sn === f.hashSN.toUpperCase().trim()) : null;
         if (!existingHash) return null;
@@ -9967,10 +10376,10 @@ function ConsertaPage({ctx}){
         );
       })()}
       <datalist id="hsh-rep">{data.hashes.filter(h=>["REPARO","OFF"].includes(h.status)).map(h=><option key={h._id} value={h.sn||""}>{h.sn||"SEM SN"} — {h.model}</option>)}</datalist>
-      <Sel label="MODELO" value={f.model} onChange={e=>set("model",e.target.value)}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel>
-      <MaterialPicker value={f.material} onChange={v=>set("material",v)}/>
-      <Inp label="QUANTIDADE DE CHIPS DA PLACA (total, salvo na HASH)" type="number" value={f.boardChips} onChange={e=>set("boardChips",e.target.value)} placeholder={gChips(f.model,f.material)?String(gChips(f.model,f.material))+" (padrão desse modelo)":"0"}/>
-      <div style={{color:C.muted,fontSize:11,marginTop:-6,marginBottom:12}}>⚠️ Isso é diferente de "chips trocados" (lá embaixo) — aqui é quantos chips a placa TEM no total.</div>
+      <ModelPicker label="MODELO" value={f.model} onChange={changeModel} models={models} gChips={gChips}/>
+      <MaterialPicker value={f.material} onChange={changeMaterial}/>
+      <Inp label="QUANTIDADE DE CHIPS DA PLACA (total, salvo na HASH)" type="number" value={f.boardChips} onChange={e=>set("boardChips",e.target.value)} placeholder="0"/>
+      <div style={{color:C.muted,fontSize:11,marginTop:-6,marginBottom:12}}>⚠️ Já vem preenchido automaticamente conforme o modelo/material (editável se precisar). Diferente de "chips trocados" abaixo.</div>
       {/* Observation type */}
       <SL mt={4}>TIPO DE OBSERVAÇÃO DO CONSERTO</SL>
       <div style={{display:"flex",gap:8,marginBottom:12}}>
@@ -10008,9 +10417,9 @@ function TestSlotSNInput({slotRefs,i,value,onCommit,listId}){
   useEffect(()=>{setLocal(value)},[value]);
   const commit=()=>{if(local.toUpperCase().trim()!==value)onCommit(local.toUpperCase().trim())};
   return<div style={{display:"flex",gap:8,marginBottom:6}}>
-    <input ref={el=>slotRefs.current[i]=el} value={local} onChange={e=>setLocal(e.target.value.toUpperCase())} onBlur={commit} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();commit();setTimeout(()=>slotRefs.current[i+1]?.focus(),30)}}} placeholder="Bipe o SN da HASH..." list={listId} style={{...inp,flex:1,marginBottom:0}}/>
-    <button onClick={()=>setSc(true)} style={{background:C.blue,border:"none",color:"#fff",borderRadius:10,padding:"10px 14px",cursor:"pointer",fontSize:18,flexShrink:0}} title="Escanear SN da HASH com Câmera">📷</button>
-    {sc&&<BarcodeScanner onScan={v=>{const u=v.toUpperCase();setLocal(u);setSc(false);onCommit(u)}} onClose={()=>setSc(false)}/>}
+    <input ref={el=>slotRefs.current[i]=el} value={local} onChange={e=>setLocal(e.target.value.toUpperCase())} onBlur={commit} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();commit();setTimeout(()=>slotRefs.current[i+1]?.focus(),30)}}} placeholder="Bipe, digite ou escaneie o SN da HASH..." list={listId} style={{...inp,flex:1,marginBottom:0}}/>
+    <button type="button" onClick={()=>setSc(true)} style={{background:C.blue,border:"none",color:"#fff",borderRadius:10,padding:"10px 14px",cursor:"pointer",fontSize:16,fontWeight:800,flexShrink:0}} title="Escanear SN da HASH com Câmera">📷</button>
+    {sc&&<BarcodeScanner title={`⚡ Escanear HASH — Slot ${i+1}`} onScan={v=>{const u=v.toUpperCase().trim();setLocal(u);setSc(false);onCommit(u)}} onClose={()=>setSc(false)}/>}
   </div>;
 }
 
@@ -10018,16 +10427,22 @@ function TestSlotSNInput({slotRefs,i,value,onCommit,listId}){
 // novas bipadas nesse teste que ainda não existem no estoque.
 function NewHashCharsForm({ctx,unknownSlots,initial,templateHash,onSave}){
   const{data,allModels,gChips}=ctx;const models=allModels();
-  const[model,setModel]=useState(initial?.model||templateHash?.model||models[0]?.m||"M30S");
-  const[material,setMaterial]=useState(initial?.material||templateHash?.material||"");
-  const[chips,setChips]=useState(initial?.chips||templateHash?.chips||"");
+  const initModel=initial?.model||templateHash?.model||models[0]?.m||"S21 XP";
+  const initMat=initial?.material||templateHash?.material||"";
+  const[model,setModel]=useState(initModel);
+  const[material,setMaterial]=useState(initMat);
+  const[chips,setChips]=useState(String(initial?.chips||templateHash?.chips||gChips(initModel,initMat)||""));
+  useEffect(()=>{
+    const def=gChips(model,material);
+    if(def)setChips(String(def));
+  },[model,material,gChips]);
   return<div>
     {templateHash&&!initial&&<div style={{background:C.blue+"15",border:`1px solid ${C.blue}44`,borderRadius:8,padding:10,marginBottom:12,fontSize:12,color:C.blue}}>💡 Pré-preenchido igual à HASH existente nesse teste ({templateHash.sn}) — não muda nada nela, só usa como referência.</div>}
     <div style={{color:C.muted,fontSize:12,marginBottom:12}}>Essas características vão ser usadas ao cadastrar {unknownSlots.length} HASH(s) nova(s): {unknownSlots.map(s=>s.sn).join(", ")}</div>
-    <Sel label="MODELO" value={model} onChange={e=>setModel(e.target.value)}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel>
+    <ModelPicker label="MODELO" value={model} onChange={setModel} models={models} gChips={gChips}/>
     <MaterialPicker value={material} onChange={setMaterial}/>
     {gChips(model,material)&&<div style={{color:C.muted,fontSize:11,marginTop:-6,marginBottom:12}}>Padrão pra esse modelo/material: {gChips(model,material)} chips</div>}
-    <Inp label="Quantidade de Chips" type="number" value={chips} onChange={e=>setChips(e.target.value)} placeholder={gChips(model,material)?String(gChips(model,material)):"0"}/>
+    <Inp label="Quantidade de Chips" type="number" value={chips} onChange={e=>setChips(e.target.value)} placeholder="0"/>
     <Btn v="g" onClick={()=>onSave({model,material,chips:chips||gChips(model,material)||""})} style={{width:"100%"}}>💾 Salvar Características</Btn>
   </div>;
 }
@@ -10067,7 +10482,7 @@ function LinkNewHashTechForm({ctx, sn, initialModel, onSave, onClose}){
       {data.employees.map(emp=><option key={emp._id} value={emp._id}>{emp.name}</option>)}
     </Sel>
     <Inp label="DATA DO CONSERTO" type="date" value={techDate} onChange={e=>setTechDate(e.target.value)}/>
-    <Sel label="MODELO" value={model} onChange={e=>setModel(e.target.value)}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel>
+    <ModelPicker label="MODELO" value={model} onChange={setModel} models={models} gChips={ctx.gChips}/>
     <MaterialPicker value={material} onChange={setMaterial}/>
     <Inp label="QUANTIDADE DE CHIPS" type="number" value={chips} onChange={e=>setChips(e.target.value)} placeholder={gChips(model,material)?String(gChips(model,material)):"0"}/>
     
@@ -10749,7 +11164,7 @@ function TestePage({ctx}){
   const saveTimeoutRef=useRef(null);
   // Item 10: agora o testador pode ter VÁRIAS máquinas em teste ao mesmo tempo.
   // Cada sessão é um documento próprio (não fica mais 1 sessão por usuário).
-  const[sessions,setSessions]=useState([]),[allSessions,setAllSessions]=useState([]),[activeId,setActiveId]=useState(null),[macInput,setMacInput]=useState(""),[err,setErr]=useState(""),[submitting,setSubmitting]=useState(false),[done,setDone]=useState(false),[ruimModal,setRuimModal]=useState(null),[scanning,setScanning]=useState(false),[unlinkPrompt,setUnlinkPrompt]=useState(null);
+  const[sessions,setSessions]=useState([]),[allSessions,setAllSessions]=useState([]),[activeId,setActiveId]=useState(null),[macInput,setMacInput]=useState(""),[err,setErr]=useState(""),[submitting,setSubmitting]=useState(false),[done,setDone]=useState(false),[ruimModal,setRuimModal]=useState(null),[scanning,setScanning]=useState(false),[batchSlotScanning,setBatchSlotScanning]=useState(false),[unlinkPrompt,setUnlinkPrompt]=useState(null);
   const[sessionOrder,setSessionOrder]=usePersistedField("session-order-"+user._id,[]);
   const orderedSessions=useMemo(()=>{
     return sessions.slice().sort((a,b)=>{
@@ -11385,7 +11800,16 @@ function TestePage({ctx}){
         </Modal>)} style={{display:"flex",alignItems:"center",gap:6,background:C.blue,border:"none",color:"#fff",borderRadius:20,padding:"6px 14px",fontSize:12,fontWeight:800,cursor:"pointer",marginBottom:12,animation:"hashQueueGlow 1.8s ease-in-out infinite"}}>🔧 {availableHashQueue.length} HASH(s) prontas pra teste</button>
     </>}
     <HashSearchBox ctx={ctx}/>
-    {scanning&&<BarcodeScanner onScan={v=>{setMacInput(v.toUpperCase());setScanning(false);loadMachine(v)}} onClose={()=>setScanning(false)}/>}
+    {scanning&&<BarcodeScanner title="🖥️ Escanear SN da Máquina" onScan={v=>{const u=v.toUpperCase().trim();setMacInput(u);setScanning(false);loadMachine(u)}} onClose={()=>setScanning(false)}/>}
+    {batchSlotScanning&&session&&!unlinkPrompt&&<BarcodeScanner continuous title="⚡ Escanear HASHs (Slots 1→3)" onScan={async v=>{
+      const u=v.toUpperCase().trim();
+      if(!u||!session)return;
+      const nextIdx=session.slots.findIndex(sl=>!sl.hashSN);
+      if(nextIdx===-1){setBatchSlotScanning(false);return}
+      await setSlotSN(nextIdx,u);
+      const remaining=session.slots.filter((sl,idx)=>idx!==nextIdx&&!sl.hashSN).length;
+      if(remaining===0)setBatchSlotScanning(false);
+    }} onClose={()=>setBatchSlotScanning(false)}/>}
     {done&&<Alrt type="ok">✓ Enviado para revisão do admin!</Alrt>}
     {err&&<Alrt type="err">{err}</Alrt>}
 
@@ -11454,8 +11878,8 @@ function TestePage({ctx}){
       <div style={{color:C.subtle,fontSize:10,fontWeight:800,marginBottom:6,letterSpacing:1}}>SN DA MÁQUINA {session?"(sessão ativa)":"(nova)"}</div>
 
       <div style={{display:"flex",gap:8}}>
-        <input value={macInput} onChange={e=>setMacInput(e.target.value.toUpperCase())} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault();}} placeholder="Bipe ou digite o SN..." list="mac-list" style={{...inp,flex:1}}/>
-        <button onClick={()=>setScanning(true)} style={{background:C.blue,border:"none",color:"#fff",borderRadius:10,padding:"10px 14px",cursor:"pointer",fontSize:18}}>📷</button>
+        <input value={macInput} onChange={e=>setMacInput(e.target.value.toUpperCase())} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault();}} placeholder="Bipe, digite ou escaneie o SN..." list="mac-list" style={{...inp,flex:1}}/>
+        <button type="button" onClick={()=>setScanning(true)} style={{background:C.blue,border:"none",color:"#fff",borderRadius:10,padding:"10px 14px",cursor:"pointer",fontSize:14,fontWeight:800,display:"flex",alignItems:"center",gap:5,flexShrink:0}} title="Escanear SN da máquina pelo celular">📷 Escanear</button>
         <Btn v="b" onClick={()=>ctx.setModal(<Modal title="Gerar SN" onClose={()=>ctx.setModal(null)}><GenerateSNModal ctx={ctx} testMode={true} onClose={(newSN)=>{ctx.setModal(null);if(typeof newSN==='string'&&newSN){setMacInput(newSN);loadMachine(newSN)}}}/></Modal>)} style={{height:43,marginBottom:0,padding:"0 10px"}}>+ SN</Btn>
       </div>
       {!session&&<div style={{display:"flex",gap:8,marginTop:8}}>
@@ -11466,14 +11890,15 @@ function TestePage({ctx}){
       {session&&<div style={{marginTop:8}}>
         <div style={{fontWeight:800,color:C.accent,marginBottom:6}}>{session.machineSN}</div>
         <div style={{display:"flex",gap:8,marginBottom:8}}>
-          <Sel value={session.model} onChange={e=>{
-            const newModel=e.target.value;
-            const updated={...session,model:newModel,th:gTH(newModel),updatedAt:stamp()};
-            if(session.newHashChars){
-              updated.newHashChars={...session.newHashChars,model:newModel};
-            }
-            saveSession(updated);
-          }} style={{flex:2,marginBottom:0}}>{models.map(m=><option key={m.m}>{m.m}</option>)}{session.model&&!models.some(m=>m.m===session.model)&&<option key={session.model}>{session.model}</option>}</Sel>
+          <div style={{flex:2}}>
+            <ModelPicker value={session.model} onChange={newModel=>{
+              const updated={...session,model:newModel,th:gTH(newModel),updatedAt:stamp()};
+              if(session.newHashChars){
+                updated.newHashChars={...session.newHashChars,model:newModel};
+              }
+              saveSession(updated);
+            }} models={models} gChips={gChips} style={{marginBottom:0}}/>
+          </div>
           <Inp type="number" value={session.th} onChange={e=>saveSession({...session,th:Number(e.target.value),updatedAt:stamp()})} placeholder="TH" style={{width:70,marginBottom:0}}/>
         </div>
         <div>
@@ -11512,6 +11937,10 @@ function TestePage({ctx}){
     </div>
 
     {session&&<>
+      {/* Atalho para escanear as 3 HASHs em sequência pelo celular */}
+      {session.slots.some(sl=>!sl.hashSN)&&<div style={{marginBottom:10}}>
+        <Btn v="b" onClick={()=>setBatchSlotScanning(true)} style={{width:"100%",justifyContent:"center",padding:"11px 14px",fontSize:13}}>📷 Escanear HASHs em Sequência (Slots 1 → 3)</Btn>
+      </div>}
       {/* Slots */}
       {[0,1,2].map(i=>{
         const slot=session.slots[i];
@@ -11804,8 +12233,8 @@ function RuimSlotForm({ctx,session,slotIndex,onSave}){
     </div>
     {!h&&slot.hashSN&&<div style={{background:C.amber+"15",border:`1px solid ${C.amber}44`,borderRadius:10,padding:12,marginBottom:12}}>
       <div style={{color:C.amber,fontWeight:700,fontSize:12,marginBottom:8}}>⚠️ Essa HASH ainda não existe — defina as características dela:</div>
-      <Sel label="MODELO" value={newModel} onChange={e=>setNewModel(e.target.value)}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel>
-      <MaterialPicker value={newMaterial} onChange={setNewMaterial}/>
+      <ModelPicker label="MODELO" value={newModel} onChange={v=>{setNewModel(v);const d=gChips(v,newMaterial);if(d)setNewChips(String(d))}} models={models} gChips={gChips}/>
+      <MaterialPicker value={newMaterial} onChange={v=>{setNewMaterial(v);const d=gChips(newModel,v);if(d)setNewChips(String(d))}}/>
       <Inp label="Quantidade de Chips" type="number" value={newChips} onChange={e=>setNewChips(e.target.value)} placeholder={gChips(newModel,newMaterial)?String(gChips(newModel,newMaterial)):"0"}/>
     </div>}
     <PhotoCapture label="📸 Foto do Log de Erro (opcional)" photoKey={logPhoto} onChange={setLogPhoto} folder="logs-teste" snHint={slot.hashSN}/>
@@ -11935,7 +12364,7 @@ function EditHashBadApprovalForm({ctx,appr,onSaved}){
   };
   return<div>
     <div style={{fontWeight:800,fontSize:14,marginBottom:12}}>⚡ {appr.sn}</div>
-    <Sel label="MODELO" value={model} onChange={e=>setModel(e.target.value)}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel>
+    <ModelPicker label="MODELO" value={model} onChange={setModel} models={models} gChips={ctx.gChips}/>
     <MaterialPicker value={material} onChange={setMaterial}/>
     <Inp label="Quantidade de Chips" type="number" value={chips} onChange={e=>setChips(e.target.value)} placeholder={gChips(model,material)?String(gChips(model,material)):"0"}/>
     <Inp label="Descrição do Erro" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ex: Hash 0 not detected..."/>
@@ -12004,7 +12433,7 @@ function EditPendingTestForm({ctx,appr,test,onSaved}){
     <div style={{color:C.muted,fontSize:12,marginBottom:12}}>👷 {appr.employeeName} · {fmtDate(appr.date)}</div>
     {appr.adminNote&&<Alrt type="err">{appr.adminNote}</Alrt>}
     <div style={{display:"flex",gap:8}}>
-      <div style={{flex:2}}><Sel label="MODELO" value={model} onChange={e=>{setModel(e.target.value);setTh(gTH(e.target.value))}}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel></div>
+      <div style={{flex:2}}><ModelPicker label="MODELO" value={model} onChange={v=>{setModel(v);setTh(gTH(v))}} models={models} gChips={ctx.gChips}/></div>
       <Inp label="T/H" type="number" value={th} onChange={e=>setTh(e.target.value)} style={{width:80}}/>
     </div>
     <SL mt={8}>SLOTS</SL>
@@ -12668,7 +13097,7 @@ function ManualActivityForm({ctx,initialEmp,initialDate,lockEmp=false,onClose}){
       <Inp label="SN DA HASH" value={sn} onChange={e=>setSn(e.target.value.toUpperCase())} placeholder="Digite ou bipe o SN da placa HASH..."/>
       <div style={{display:"flex",gap:8}}>
         <div style={{flex:1}}>
-          <Sel label="MODELO" value={model} onChange={e=>setModel(e.target.value)}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel>
+          <ModelPicker label="MODELO" value={model} onChange={setModel} models={models} gChips={ctx.gChips}/>
         </div>
         <div style={{flex:1}}>
           <Sel label="RESULTADO" value={repairRes} onChange={e=>setRepairRes(e.target.value)}>
@@ -12691,7 +13120,7 @@ function ManualActivityForm({ctx,initialEmp,initialDate,lockEmp=false,onClose}){
       <Inp label="SN DA MÁQUINA" value={sn} onChange={e=>setSn(e.target.value.toUpperCase())} placeholder="Digite ou bipe o SN da máquina..."/>
       <div style={{display:"flex",gap:8}}>
         <div style={{flex:2}}>
-          <Sel label="MODELO" value={model} onChange={e=>{setModel(e.target.value);setTh(gTH(e.target.value)||0)}}>{models.map(m=><option key={m.m}>{m.m}</option>)}</Sel>
+          <ModelPicker label="MODELO" value={model} onChange={v=>{setModel(v);setTh(gTH(v)||0)}} models={models} gChips={ctx.gChips}/>
         </div>
         <Inp label="T/H" type="number" value={th} onChange={e=>setTh(e.target.value)} style={{width:80}}/>
       </div>
@@ -14587,27 +15016,40 @@ const doImportHashes=async()=>{if(!url){alert("Configure o webhook");return}setI
     else{const id=uid();const d={m:chipsModel,th:0,chips:Number(chipsVal),material:chipsMaterial||""};await fbSet("customModels",id,d);mutate("customModels",m=>[...m,{...d,_id:id}])}
     setChipsModel("");setChipsVal("");setChipsMaterial("");
   };
-  // Lista real de chips por modelo (que você passou) — carrega sozinho ao
-  // abrir Config, só preenche o que ainda não estiver configurado, nunca
-  // sobrescreve o que você já ajustou manualmente.
+  // Lista completa verificada de chips por modelo (inclui Antminer e WhatsMiner)
   const KNOWN_CHIPS=[
-    ["S19",76],["S19 Pro",114],["S19PRO",114],
-    ["S19J",126],["S19JPRO",126],["S19JPRO+",126],
-    ["S19k Pro",82],["S19 XP",110],["S19XP",110],
-    ["S21",108],["S21XP",91],["T21",108],["T19",76],
-    ["S17",48],["S17 Pro",48],["T17",44],["T17+",44],
-    ["S15",72],["S9",63],["L3+",72],
+    ["S21 XP",91],["S21 Pro",65],["S21",108],["S21 XP Hyd",216],["T21",108],
+    ["S23",65],["S23 Hyd",126],
+    ["S19",76],["S19 Pro",114],
+    ["S19j",126],["S19j Pro",126],["S19j Pro+",120],
+    ["S19k Pro",77],["S19 XP",110],["S19 XP Hyd",204],
+    ["S17 Pro",48],["S17+",65],["S9",63],["S9i",63],["S9j",63],["S9k",60],["S9 SE",60],
+    ["M20S",78],["M30S",148],["M30S+",156],["M30S++",148],["M31S",111],["M31S+",111],
+    ["M50",105],["M50S",114],["M50S+",114],["M50S++",156],["M53",156],["M53S",156],["M56",156],["M56S",156],
   ];
-  useEffect(()=>{
-    (async()=>{
+  const[syncingChips,setSyncingChips]=useState(false);
+  const syncDefaultChips=async(forceOverwrite=false)=>{
+    setSyncingChips(true);
+    try{
       for(const[m,chips]of KNOWN_CHIPS){
         if(!allModelsForChips.includes(m))continue;
         const already=data.customModels.find(x=>x.m===m&&!x.material);
-        if(already)continue;
-        const id=uid();const d={m,th:0,chips,material:""};await fbSet("customModels",id,d);mutate("customModels",arr=>[...arr,{...d,_id:id}]);
+        if(already){
+          if(forceOverwrite||isLegacyWrongChip(m,already.chips)){
+            const u={...already,chips};
+            await fbSet("customModels",already._id,u);
+            mutate("customModels",arr=>arr.map(x=>x._id===already._id?u:x));
+          }
+          continue;
+        }
+        const id=uid();const d={m,th:0,chips,material:""};
+        await fbSet("customModels",id,d);
+        mutate("customModels",arr=>[...arr,{...d,_id:id}]);
       }
-    })();
-  },[]);
+      if(forceOverwrite)alert("✓ Tabela padrão de chips atualizada para todos os modelos!");
+    }finally{setSyncingChips(false)}
+  };
+  useEffect(()=>{syncDefaultChips(false)},[]);
   return<div>
     <div style={{fontWeight:900,fontSize:18,marginBottom:18}}>⚙️ Configurações</div>
     {dataWarnings.length>0&&<Card style={{marginBottom:14,border:`1px solid ${C.red}`}}>
@@ -14704,8 +15146,8 @@ const doImportHashes=async()=>{if(!url){alert("Configure o webhook");return}setI
         const allRows=[...defRows,...data.customModels.filter(m=>!m.chips&&!m._hidden&&m.th>=0)].sort((a,b)=>a.m.localeCompare(b.m));
         
         return allRows.map(m=>{
-          const chipData = data.customModels.find(c => c.m === m.m && c.chips > 0);
-          const hasChips = chipData ? chipData.chips : null;
+          const chipData = data.customModels.find(c => normModelKey(c.m) === normModelKey(m.m) && c.chips > 0 && !isLegacyWrongChip(c.m, c.chips));
+          const hasChips = chipData ? chipData.chips : lookupDefChips(m.m, "");
           
           return <div key={m._id||m.m} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderBottom:`1px solid ${C.border}`}}>
           <div style={{display:"flex",alignItems:"center",gap:6, flexWrap: "wrap"}}>
